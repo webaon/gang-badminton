@@ -65,7 +65,7 @@ export function SignUpForm() {
         return;
       }
 
-      router.replace('/profile');
+      router.replace('/start');
       router.refresh();
     } catch {
       setError('การเชื่อมต่อขัดข้อง ลองสมัครอีกครั้ง');

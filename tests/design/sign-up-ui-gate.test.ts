@@ -137,7 +137,7 @@ describe('WO-6.7 two-step sign-up (hi-fi HA02/HA05)', () => {
     harness.push.mockClear();
     harness.signUp.mockResolvedValueOnce({ success: true, data: { needsEmailConfirmation: false } });
     await submit(render());
-    expect(harness.replace).toHaveBeenCalledExactlyOnceWith('/profile');
+    expect(harness.replace).toHaveBeenCalledExactlyOnceWith('/start');
     expect(harness.push).not.toHaveBeenCalled();
   });
 
