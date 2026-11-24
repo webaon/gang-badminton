@@ -8,8 +8,10 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { TextInput } from '@astryxdesign/core/TextInput';
+import { Text } from '@astryxdesign/core/Text';
 
-import { cancelJoinRequest, requestToJoin, type GangSearchResult } from '@/server/actions/discovery';
+import { requestToJoin, type GangSearchResult } from '@/server/actions/discovery';
+import { joinRequestStatusLabel } from '@/domain/gangs/join-request';
 
 export type MyJoinRequest = {
   id: string;
@@ -18,19 +20,15 @@ export type MyJoinRequest = {
   createdAt: string;
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  pending: 'รอแอดมินอนุมัติ',
-  approved: 'อนุมัติแล้ว',
-  rejected: 'ถูกปฏิเสธ',
-  cancelled: 'ยกเลิกแล้ว',
-};
-
 /**
  * ค้นหาก๊วน + ขอเข้าก๊วน — **[WO-3.E]**
  *
  * ⚠️ ปุ่ม "ขอเข้าก๊วน" ซ่อนตาม `viewerStatus` เพื่อความสะดวกเท่านั้น
  *    ด่านจริงคือ `request_to_join_gang()` ที่ตรวจซ้ำว่าเป็นสมาชิกอยู่แล้วหรือยัง
  *    (ก๊วนที่ไม่ public / ปิด discovery ไม่โผล่มาถึงตรงนี้ตั้งแต่ต้นอยู่แล้ว)
+ *
+ * รายละเอียด + ปุ่มยกเลิกของคำขอแต่ละใบย้ายไปหน้าเดี่ยว `/discover/requests/[id]`
+ * (hi-fi HB08) — ลิสต์นี้เป็นแค่ดัชนีสถานะ ไม่ยิง `cancelJoinRequest` เองแล้ว
  */
 export function DiscoverPanel({
   query,
@@ -164,26 +162,13 @@ export function DiscoverPanel({
           <ul className="flex flex-col gap-2">
             {myRequests.map((request) => (
               <li key={request.id}>
-                <Card padding={4}>
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-medium">{request.gangName}</p>
-                      <p className="text-sm">
-                        {STATUS_LABELS[request.status] ?? request.status} ·{' '}
-                        {new Date(request.createdAt).toLocaleDateString('th-TH')}
-                      </p>
-                    </div>
-                    {request.status === 'pending' ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        label="ยกเลิกคำขอ"
-                        isDisabled={pending}
-                        onClick={() => run(() => cancelJoinRequest(request.id))}
-                      />
-                    ) : null}
-                  </div>
-                </Card>
+                <Button
+                  href={`/discover/requests/${request.id}`}
+                  variant="secondary"
+                  width="100%"
+                  label={request.gangName}
+                  endContent={<Text size="xsm" type="supporting">{joinRequestStatusLabel(request.status)}</Text>}
+                />
               </li>
             ))}
           </ul>
