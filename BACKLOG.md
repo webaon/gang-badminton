@@ -609,3 +609,8 @@
 - [ ] 🟢 **[avatar upload]** อัปโหลดรูปโปรไฟล์
 - [ ] 🟢 **[join-by-code · #06]** รหัสเข้าก๊วน 6 ตัว
 - [ ] 🟢 **[resend อีเมลยืนยันการสมัคร]** (ถ้ายังไม่มี action)
+
+## จาก WO-6.7 gap (09)
+
+- [ ] 🟢 **[invite-to-gang]** action ชวนเพื่อนเข้าก๊วน (ทั่วไป ไม่ผูกกับ session)
+- [ ] 🟢 **[skill-level self]** สมาชิกตั้งระดับฝีมือของตัวเองในก๊วน (`gang_members.skill_level_id` ยังไม่มี action)
