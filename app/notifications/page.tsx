@@ -1,5 +1,8 @@
-import { Card } from '@astryxdesign/core/Card';
+import { Button } from '@astryxdesign/core/Button';
+import { Heading } from '@astryxdesign/core/Heading';
+import { VStack } from '@astryxdesign/core/VStack';
 
+import { StatePanel } from '@/components/ui/StatePanel';
 import { requireUser } from '@/lib/supabase/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { NotificationList, type NotificationRow } from '@/features/notifications/NotificationList';
@@ -17,7 +20,7 @@ export default async function NotificationsPage() {
    * สำหรับ `in_app` แถวในตารางคือตัวข้อความเอง ⇒ ผู้ใช้ควรเห็นตั้งแต่เข้าคิว
    * ไม่ต้องรอ worker (worker มีไว้เพื่อให้ channel อื่นอย่าง LINE เดินเส้นทางเดียวกัน)
    */
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('notifications')
     .select('id, event_type, payload, created_at, read_at, status')
     .eq('recipient_id', user.id)
@@ -43,11 +46,12 @@ export default async function NotificationsPage() {
   }));
 
   return (
-    <main className="mx-auto max-w-2xl p-4">
-      <h1 className="mb-4 text-xl font-semibold">การแจ้งเตือน</h1>
-      <Card padding={6}>
-        <NotificationList items={items} />
-      </Card>
-    </main>
+    <VStack as="main" gap={4} padding={4} className="mx-auto w-full max-w-2xl">
+      <Button label="กลับหน้าก๊วนของฉัน" href="/gangs" variant="ghost" className="min-h-11 self-start" />
+      <Heading level={1}>การแจ้งเตือน</Heading>
+      {error ? <StatePanel tone="error" title="โหลดการแจ้งเตือนไม่สำเร็จ"
+        description="กรุณาลองโหลดหน้าอีกครั้ง" fullPage={false} headingLevel={2}
+        actions={[{ label: 'ลองใหม่', href: '/notifications' }]} /> : <NotificationList items={items} />}
+    </VStack>
   );
 }

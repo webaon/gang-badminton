@@ -1,0 +1,21 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const panel = readFileSync('features/notifications/NotificationList.tsx', 'utf8');
+describe('WO-6.8 #35 notification presentation boundaries', () => {
+  it('offers accessible filters and identifies the bounded list', () => {
+    expect(panel).toContain('SegmentedControl label="กรองการแจ้งเตือน" size="lg"');
+    expect(panel).toContain('กรองการแจ้งเตือน');
+    expect(panel).toContain('50 รายการล่าสุด');
+  });
+  it('does not expose raw event identifiers as fallback labels', () => {
+    expect(panel).not.toContain('?? n.eventType');
+    expect(panel).toContain('การแจ้งเตือนจากก๊วน');
+  });
+  it('retains real actions and clears pending on failed requests', () => {
+    expect(panel).toContain('markAllRead');
+    expect(panel).toContain('markNotificationRead(n.id)');
+    expect(panel).toContain('finally');
+    expect(panel).not.toContain('domain/billing');
+  });
+});
