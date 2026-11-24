@@ -1,0 +1,49 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const strip = (path: string) =>
+  readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+
+describe('WO-6.7 landing hero (hi-fi 01)', () => {
+  const hero = () => strip('features/landing/LandingHero.tsx');
+
+  it('uses Astryx layout/typography and the forced dark theme region, no raw layout tags', () => {
+    const ui = hero();
+    expect(ui).not.toMatch(/<(?:div|p|span)\b/);
+    expect(ui).not.toMatch(/style=\{|xstyle=|#[0-9a-fA-F]{6}\b/);
+    for (const component of ['VStack', 'HStack', 'Heading', 'Text', 'Icon', 'Button', 'Link']) {
+      expect(ui).toContain(`@astryxdesign/core/${component}`);
+    }
+    expect(ui).toContain('DarkThemeRegion');
+  });
+
+  it('exposes the three onboarding CTAs with no query/mutation/state', () => {
+    const ui = hero();
+    expect(ui).not.toMatch(/supabase|\.from\(|\.rpc\(|useState|useEffect|'use client'/);
+    expect(ui).toContain('href="/sign-up"');
+    expect(ui).toContain('href="/sign-in"');
+    expect(ui).toContain('href="/discover"');
+  });
+
+  it('reuses the existing shared nav icon set instead of drawing new SVGs', () => {
+    const ui = hero();
+    expect(ui).toContain("from '@/components/ui/NavIcons'");
+    expect(ui).toMatch(/NAV_ICONS\.users/);
+    expect(ui).toMatch(/NAV_ICONS\.trophy/);
+    expect(ui).toMatch(/NAV_ICONS\.wallet/);
+  });
+
+  it('wires the hero into the static landing page without a dynamic opt-in', () => {
+    const page = strip('app/page.tsx');
+    expect(page).toContain('LandingHero');
+    expect(page).not.toMatch(/dynamic\s*=\s*['"]force-dynamic['"]/);
+    expect(page).not.toMatch(/cookies\(\)|headers\(\)|supabaseServer\(/);
+  });
+
+  it('keeps the dark-region wrapper generic (client-only Theme nesting, no feature coupling)', () => {
+    const wrapper = strip('components/ui/DarkThemeRegion.tsx');
+    expect(wrapper).toContain("'use client'");
+    expect(wrapper).toContain('mode="dark"');
+    expect(wrapper).not.toMatch(/supabase|\.from\(|\.rpc\(/);
+  });
+});

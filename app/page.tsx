@@ -7,6 +7,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 
 import { platformHighlights } from '@/server/landing/metrics';
 import { hasHighlights } from '@/domain/reports/platform';
+import { LandingHero } from '@/features/landing/LandingHero';
 
 /**
  * หน้าแรก — **[WO-3.F]**
@@ -53,24 +54,7 @@ export default async function LandingPage() {
   return (
     <main className="mx-auto max-w-3xl p-6">
       <VStack gap={6}>
-        <VStack gap={3}>
-          <Heading level={1}>Gang Badminton</Heading>
-          <Text>
-            จัดก๊วนแบดให้จบในที่เดียว — เปิดนัด ลงชื่อ คิวรอ เช็คอิน จัดคู่ แล้วเก็บเงินตามจริง
-          </Text>
-
-          <HStack gap={4} wrap="wrap">
-            <Link href="/discover" isStandalone hasUnderline>
-              ค้นหาก๊วนใกล้ตัว
-            </Link>
-            <Link href="/sign-up" isStandalone hasUnderline>
-              สมัครใช้งาน
-            </Link>
-            <Link href="/sign-in" isStandalone hasUnderline>
-              เข้าสู่ระบบ
-            </Link>
-          </HStack>
-        </VStack>
+        <LandingHero />
 
         {showNumbers ? (
           <Card padding={4} variant="muted">
