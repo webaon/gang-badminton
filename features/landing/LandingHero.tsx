@@ -28,6 +28,9 @@ export function LandingHero() {
     <DarkThemeRegion>
       <VStack gap={6} padding={6} className="bg-body text-primary rounded-2xl">
         <VStack gap={1}>
+          <Text weight="bold" size="lg">
+            Gang Badminton
+          </Text>
           <Text type="supporting" size="sm" weight="semibold">
             PLAY · IMPROVE · TOGETHER
           </Text>

@@ -1,6 +1,5 @@
 import { Card } from '@astryxdesign/core/Card';
 import { Heading } from '@astryxdesign/core/Heading';
-import { Link } from '@astryxdesign/core/Link';
 import { Text } from '@astryxdesign/core/Text';
 import { HStack } from '@astryxdesign/core/Stack';
 import { VStack } from '@astryxdesign/core/VStack';
@@ -27,25 +26,6 @@ export const metadata = {
   description:
     'เปิดนัด ลงชื่อ คิวรอ เช็คอิน จัดคู่ และเก็บเงินค่าสนาม/ค่าลูก ครบในระบบเดียว',
 };
-
-const FEATURES = [
-  {
-    title: 'เปิดนัด · ลงชื่อ · คิวรอ',
-    detail: 'ที่นั่งเต็มแล้วเข้าคิวรออัตโนมัติ มีคนยกเลิกก็เลื่อนคิวให้เอง ไม่ต้องนั่งนับในกลุ่มไลน์',
-  },
-  {
-    title: 'คอนโซลวันเล่น',
-    detail: 'เช็คอินด้วย QR · กระดานคิวสด · จัดคู่ให้อัตโนมัติแล้วลากสลับได้ · นับลูกต่อเกม',
-  },
-  {
-    title: 'เก็บเงินไม่ตกหล่น',
-    detail: 'ปิดรอบแล้วคิดค่าสนาม/ค่าลูกให้ทีละคน ออก PromptPay QR ต่อคน แนบสลิป แล้วกดยืนยัน',
-  },
-  {
-    title: 'รายงานที่ตรวจย้อนได้',
-    detail: 'รายรับ-รายจ่าย-กำไรของก๊วน สถิติรายคน และไทม์ไลน์ว่าเกิดอะไรขึ้นในแต่ละนัด',
-  },
-];
 
 export default async function LandingPage() {
   const highlights = await platformHighlights();
@@ -75,38 +55,6 @@ export default async function LandingPage() {
             </VStack>
           </Card>
         ) : null}
-
-        <VStack gap={3}>
-          <Heading level={2}>ระบบทำอะไรให้บ้าง</Heading>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            {FEATURES.map((feature) => (
-              <Card key={feature.title} padding={4}>
-                <VStack gap={1}>
-                  <Text weight="bold">{feature.title}</Text>
-                  <Text>{feature.detail}</Text>
-                </VStack>
-              </Card>
-            ))}
-          </div>
-        </VStack>
-
-        <Card padding={4}>
-          <VStack gap={2}>
-            <Text weight="bold">ยังไม่มีก๊วน?</Text>
-            <Text>
-              สมัครแล้วสร้างก๊วนของตัวเองได้เลย หรือค้นหาก๊วนที่เปิดรับสมาชิกแล้วส่งคำขอเข้าร่วม
-            </Text>
-            <HStack gap={4} wrap="wrap">
-              <Link href="/gangs" isStandalone hasUnderline>
-                สร้างก๊วนของฉัน
-              </Link>
-              <Link href="/discover" isStandalone hasUnderline>
-                ดูก๊วนที่เปิดรับ
-              </Link>
-            </HStack>
-          </VStack>
-        </Card>
       </VStack>
     </main>
   );

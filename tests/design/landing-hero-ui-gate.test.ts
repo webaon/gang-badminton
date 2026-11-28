@@ -17,12 +17,22 @@ describe('WO-6.7 landing hero (hi-fi 01)', () => {
     expect(ui).toContain('DarkThemeRegion');
   });
 
-  it('exposes the three onboarding CTAs with no query/mutation/state', () => {
+  it('exposes the three onboarding CTAs with no query/mutation/local state', () => {
     const ui = hero();
-    expect(ui).not.toMatch(/supabase|\.from\(|\.rpc\(|useState|useEffect|'use client'/);
+    // 'use client' is required here (not state leakage): NAV_ICONS carries
+    // function-component icons into Astryx's client-only <Icon>, which Next.js
+    // cannot serialize across the Server->Client boundary from a bare Server
+    // Component — see fix commit 0821775 (build failure on `next build`).
+    expect(ui).not.toMatch(/supabase|\.from\(|\.rpc\(|useState|useEffect/);
     expect(ui).toContain('href="/sign-up"');
     expect(ui).toContain('href="/sign-in"');
     expect(ui).toContain('href="/discover"');
+  });
+
+  it('shows the Gang Badminton wordmark, not BadGame (hi-fi image still says BadGame)', () => {
+    const ui = hero();
+    expect(ui).toContain('Gang Badminton');
+    expect(ui).not.toMatch(/BadGame/);
   });
 
   it('reuses the existing shared nav icon set instead of drawing new SVGs', () => {
@@ -38,6 +48,13 @@ describe('WO-6.7 landing hero (hi-fi 01)', () => {
     expect(page).toContain('LandingHero');
     expect(page).not.toMatch(/dynamic\s*=\s*['"]force-dynamic['"]/);
     expect(page).not.toMatch(/cookies\(\)|headers\(\)|supabaseServer\(/);
+  });
+
+  it('matches hi-fi HA01: hero-only, no extra feature-grid/empty-state cards, no "กำไร" claim', () => {
+    const page = strip('app/page.tsx');
+    expect(page).not.toMatch(/กำไร/);
+    expect(page).not.toMatch(/ระบบทำอะไรให้บ้าง/);
+    expect(page).not.toMatch(/ยังไม่มีก๊วน/);
   });
 
   it('keeps the dark-region wrapper generic (client-only Theme nesting, no feature coupling)', () => {
