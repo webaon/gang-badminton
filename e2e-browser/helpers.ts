@@ -42,20 +42,27 @@ export function watchConsole(page: Page): ConsoleWatcher {
   return watcher;
 }
 
-/** สมัครสมาชิกผ่านหน้าเว็บจริง (local ปิด email confirmation ไว้แล้ว) */
+/** สมัครสมาชิกผ่านหน้าเว็บจริง (local ปิด email confirmation ไว้แล้ว)
+ *
+ * ฟอร์มสมัครเป็น 2 ขั้นตั้งแต่ WO-6.7 (hi-fi HA02/HA05): ขั้น 1 = อีเมล+รหัสผ่าน
+ * กด "ถัดไป" → ขั้น 2 = ชื่อที่ใช้แสดง กด "สมัครสมาชิก" (เบอร์โทรเว้นได้ ไม่ต้องกรอก)
+ */
 export async function signUp(page: Page): Promise<{ email: string; displayName: string }> {
   const suffix = uniqueSuffix();
   const email = `e2e-${suffix}@example.com`;
   const displayName = `ผู้ทดสอบ ${suffix}`;
 
   await page.goto('/sign-up');
-  await page.getByLabel('ชื่อที่ใช้แสดง').fill(displayName);
   await page.getByLabel('อีเมล').fill(email);
   await page.getByLabel('รหัสผ่าน').fill('e2e-password-1234');
+  await page.getByRole('button', { name: 'ถัดไป' }).click();
+
+  await page.getByLabel('ชื่อที่ใช้แสดง').fill(displayName);
   await page.getByRole('button', { name: 'สมัครสมาชิก' }).click();
 
-  // สมัครเสร็จแล้วระบบพาไปหน้าโปรไฟล์ (ไม่ใช่ /gangs) — local ปิด email confirmation ไว้
-  await page.waitForURL(/\/profile/, { timeout: 20_000 });
+  // สมัครเสร็จแล้วระบบพาไปหน้า /start (เปลี่ยนจาก /profile ตาม WO-6.7 HB06
+  // — สมัครใหม่ไม่มีก๊วนจึงพาไป chooser แทน) — local ปิด email confirmation ไว้
+  await page.waitForURL(/\/start/, { timeout: 20_000 });
 
   return { email, displayName };
 }
