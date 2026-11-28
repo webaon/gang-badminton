@@ -67,7 +67,7 @@ export function LandingHero() {
         </VStack>
 
         <VStack gap={2} className="relative">
-          <Button href="/sign-up" variant="ghost" size="lg" label="สมัครใช้งานฟรี" width="100%" />
+          <Button href="/sign-up" variant="primary" size="lg" label="สมัครใช้งานฟรี" width="100%" />
           <Button href="/sign-in" variant="secondary" size="lg" label="เข้าสู่ระบบ" width="100%" />
           <Link href="/discover" isStandalone hasUnderline className="text-center">
             ค้นหาก๊วนแถวบ้าน →
