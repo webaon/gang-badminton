@@ -102,21 +102,27 @@ export async function updateAnnouncement(
     const userId = await assertAnnouncementAdmin(gangId);
     assertContent(input);
 
-    const images = input.imagePaths ?? [];
-    assertImagePaths(gangId, images);
+    // 🔴 [bugfix, integrations พบ] semantics ตั้งใจ: `imagePaths === undefined` = ไม่แตะรูปเดิมเลย ·
+    // `imagePaths === []` = ลบรูปทั้งหมด (ตั้งใจ) — ของเดิมใช้ `input.imagePaths ?? []` แล้วเขียน
+    // `image_urls` ทุกครั้งไม่ว่าจะส่ง imagePaths มาหรือไม่ ⇒ แก้แค่ title/body (ไม่ส่ง imagePaths)
+    // ก็โดนเขียนทับเป็น [] ทำรูปหายไปด้วยทุกครั้ง
+    const touchesImages = input.imagePaths !== undefined;
+    if (touchesImages) assertImagePaths(gangId, input.imagePaths!);
 
     const supabase = await supabaseServer();
+
+    const payload: Record<string, unknown> = {
+      title: input.title.trim(),
+      body: input.body.trim(),
+      updated_by: userId,
+    };
+    if (touchesImages) payload.image_urls = input.imagePaths;
 
     // ⚠️ ไม่แตะ `published_at` — แก้เนื้อหาไม่ได้แปลว่าประกาศใหม่
     const rows = unwrap(
       await supabase
         .from('announcements')
-        .update({
-          title: input.title.trim(),
-          body: input.body.trim(),
-          image_urls: images,
-          updated_by: userId,
-        })
+        .update(payload)
         .eq('id', announcementId)
         .eq('gang_id', gangId)
         .select('id'),
