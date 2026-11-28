@@ -242,8 +242,8 @@ const MANIFEST: readonly ManifestEntry[] = [
   //      future frontend WO (6.6a/6.6b/R-roles-4 UI) — NOT a permanent exemption like templates.ts'
   //      Q2ก, just "not in THIS WO". docs will track the BACKLOG item (commit e902771). ----
   { file: 'app/gangs/[gangId]/join-requests/page.tsx', line: 47, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['gang.join_request.manage'], delegable: false, deferred: 'frontend-page-gate' },
-  { file: 'app/gangs/[gangId]/announcements/page.tsx', line: 48, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['announcement.view'], delegable: false, deferred: 'frontend-page-gate' },
-  { file: 'app/gangs/[gangId]/announcements/page.tsx', line: 81, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['announcement.manage'], delegable: true, deferred: 'frontend-page-gate', note: 'extra not passed yet; scheduler-visible "manage" UI is future UI work, not this WO' },
+  { file: 'app/gangs/[gangId]/announcements/page.tsx', line: 51, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['announcement.view'], delegable: false, deferred: 'frontend-page-gate' },
+  { file: 'app/gangs/[gangId]/announcements/page.tsx', line: 79, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['announcement.manage'], delegable: true, deferred: 'frontend-page-gate', note: 'extra not passed yet; scheduler-visible "manage" UI is future UI work, not this WO' },
   { file: 'app/gangs/[gangId]/templates/page.tsx', line: 41, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['session.create'], delegable: true, exempt: 'Q2ก', note: 'same intentional non-delegation as server/actions/templates.ts' },
   { file: 'server/sessions/edit-loader.ts', line: 15, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['session.update'], delegable: true, note: 'WO-6.6b edit page RLS loader wired to full permission context' },
   { file: 'server/gangs/members-loader.ts', line: 20, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['gang.member.manage'], delegable: false, note: 'WO-6.6a page gate moved to server-only loader and wired to permission context' },
