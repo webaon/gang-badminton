@@ -17,6 +17,7 @@ const h = vi.hoisted(() => ({ userId: '' }));
 vi.mock('@/lib/supabase/auth', () => ({ requireUser: async () => ({ id: h.userId }) }));
 vi.mock('@/lib/supabase/server', () => ({ supabaseServer: async () => serviceClient() }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
+vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
 
 import { updateAnnouncement } from '@/server/actions/announcements';
 import { announcementImagePath } from '@/lib/storage/paths';
@@ -47,8 +48,8 @@ async function setup() {
     rows: [row],
   } = await pool.query<{ id: string }>(
     `insert into public.announcements (gang_id, title, body, image_urls, created_by)
-     values ($1, 'หัวข้อเดิม', 'เนื้อหาเดิม', $2, $3) returning id`,
-    [gangId, images, owner],
+     values ($1, 'หัวข้อเดิม', 'เนื้อหาเดิม', $2::jsonb, $3) returning id`,
+    [gangId, JSON.stringify(images), owner],
   );
 
   return { gangId, owner, announcementId: row.id, images };
