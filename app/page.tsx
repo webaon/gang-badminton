@@ -32,11 +32,11 @@ export default async function LandingPage() {
   const showNumbers = highlights !== null && hasHighlights(highlights);
 
   return (
-    <main className="mx-auto max-w-3xl p-6">
-      <VStack gap={6}>
-        <LandingHero />
+    <main>
+      <LandingHero />
 
-        {showNumbers ? (
+      {showNumbers ? (
+        <div className="mx-auto max-w-3xl p-6">
           <Card padding={4} variant="muted">
             <VStack gap={2}>
               <Text>30 วันที่ผ่านมาบนระบบ</Text>
@@ -54,8 +54,8 @@ export default async function LandingPage() {
               <Text>ข้อมูลถึงวันที่ {highlights.latestDate} (สรุปรายคืน)</Text>
             </VStack>
           </Card>
-        ) : null}
-      </VStack>
+        </div>
+      ) : null}
     </main>
   );
 }

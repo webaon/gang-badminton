@@ -9,7 +9,14 @@ describe('WO-6.7 landing hero (hi-fi 01)', () => {
 
   it('uses Astryx layout/typography and the forced dark theme region, no raw layout tags', () => {
     const ui = hero();
-    expect(ui).not.toMatch(/<(?:div|p|span)\b/);
+    expect(ui).not.toMatch(/<(?:p|span)\b/);
+    // One raw <div> is allowed: a purely decorative, content-free background
+    // circle (hi-fi HA01's blurred corner shape) — not a real component, so
+    // Tailwind leftover-layout is the right tool; must carry no text/children.
+    const divs = ui.match(/<div\b[^>]*\/>/g) ?? [];
+    expect(divs).toHaveLength(1);
+    expect(divs[0]).toMatch(/aria-hidden/);
+    expect(ui.replace(divs[0] ?? '', '')).not.toMatch(/<div\b/);
     expect(ui).not.toMatch(/style=\{|xstyle=|#[0-9a-fA-F]{6}\b/);
     for (const component of ['VStack', 'HStack', 'Heading', 'Text', 'Icon', 'Button', 'Link']) {
       expect(ui).toContain(`@astryxdesign/core/${component}`);
