@@ -138,6 +138,14 @@ export const badgameTheme = defineTheme({
         backgroundColor: 'var(--color-error-muted)',
         color: 'var(--color-text-red)',
       },
+      // CTA หลักบนพื้นสีเต็ม (hero เต็มจอ HA01) — พื้นยก + ตัวอักษร accent
+      // ⚠️ ใช้ --color-text-accent (primary-300 มืด) ไม่ใช่ --color-accent (primary-400):
+      //    primary-400 บน surface/navy-800 = 4.08 ไม่ผ่าน AA ส่วน primary-300 = 6.61 ผ่าน
+      //    (เลขวัดจริงใน tests/design/theme-tokens.test.ts หัวข้อ "ทางเลือก primary โหมดมืด")
+      'variant:inverse': {
+        backgroundColor: 'var(--color-background-surface)',
+        color: 'var(--color-text-accent)',
+      },
     },
     card: {
       base: {borderRadius: '16px', padding: 'var(--spacing-5)'}, // v4 --card-padding = space-5

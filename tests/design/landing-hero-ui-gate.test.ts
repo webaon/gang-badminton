@@ -42,12 +42,18 @@ describe('WO-6.7 landing hero (hi-fi 01)', () => {
     expect(ui).not.toMatch(/BadGame/);
   });
 
-  it('reuses the existing shared nav icon set instead of drawing new SVGs', () => {
+  it('reuses NAV_ICONS for highlight #1 and the two newly-approved icons for #2/#3', () => {
     const ui = hero();
     expect(ui).toContain("from '@/components/ui/NavIcons'");
     expect(ui).toMatch(/NAV_ICONS\.users/);
-    expect(ui).toMatch(/NAV_ICONS\.trophy/);
-    expect(ui).toMatch(/NAV_ICONS\.wallet/);
+    expect(ui).toMatch(/LIGHTBULB_ICON/);
+    expect(ui).toMatch(/RECEIPT_ICON/);
+  });
+
+  it('CTA hierarchy matches HA01: signup = inverse-filled (AA-verified), login = outline', () => {
+    const ui = hero();
+    expect(ui).toMatch(/href="\/sign-up"[^/]*variant="inverse"/);
+    expect(ui).toMatch(/href="\/sign-in"[^/]*variant="secondary"/);
   });
 
   it('wires the hero into the static landing page without a dynamic opt-in', () => {
@@ -57,11 +63,13 @@ describe('WO-6.7 landing hero (hi-fi 01)', () => {
     expect(page).not.toMatch(/cookies\(\)|headers\(\)|supabaseServer\(/);
   });
 
-  it('matches hi-fi HA01: hero-only, no extra feature-grid/empty-state cards, no "กำไร" claim', () => {
+  it('matches hi-fi HA01: hero-only page, no stats/feature-grid/empty-state cards, no "กำไร"', () => {
     const page = strip('app/page.tsx');
     expect(page).not.toMatch(/กำไร/);
     expect(page).not.toMatch(/ระบบทำอะไรให้บ้าง/);
     expect(page).not.toMatch(/ยังไม่มีก๊วน/);
+    expect(page).not.toMatch(/platformHighlights|30 วันที่ผ่านมา/);
+    expect(page).not.toMatch(/<Card\b/);
   });
 
   it('keeps the dark-region wrapper generic (client-only Theme nesting, no feature coupling)', () => {

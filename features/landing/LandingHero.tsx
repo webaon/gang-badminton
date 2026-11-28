@@ -9,7 +9,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
 
 import { DarkThemeRegion } from '@/components/ui/DarkThemeRegion';
-import { NAV_ICONS } from '@/components/ui/NavIcons';
+import { LIGHTBULB_ICON, NAV_ICONS, RECEIPT_ICON, type NavIconSource } from '@/components/ui/NavIcons';
 
 /**
  * หน้าแรก — hero แนะนำแพลตฟอร์ม **[WO-6.7 · hi-fi HA01]**
@@ -21,10 +21,10 @@ import { NAV_ICONS } from '@/components/ui/NavIcons';
  * ด้วย `justify="between"` + `minHeight="100vh"`; วงกลมมุมบนขวาเป็นแค่ตกแต่งพื้นหลัง
  * (Tailwind เพราะไม่ใช่ component จริง — เข้าข่าย "leftover layout")
  */
-const HIGHLIGHTS: Array<{ icon: typeof NAV_ICONS.users; label: string }> = [
+const HIGHLIGHTS: Array<{ icon: NavIconSource; label: string }> = [
   { icon: NAV_ICONS.users, label: 'ลงชื่อ + waitlist อัตโนมัติ' },
-  { icon: NAV_ICONS.trophy, label: 'จัดคู่ตามฝีมือ + เวลาพัก' },
-  { icon: NAV_ICONS.wallet, label: 'คิดเงินต่อคน + PromptPay' },
+  { icon: LIGHTBULB_ICON, label: 'จัดคู่ตามฝีมือ + เวลาพัก' },
+  { icon: RECEIPT_ICON, label: 'คิดเงินต่อคน + PromptPay' },
 ];
 
 export function LandingHero() {
@@ -67,7 +67,7 @@ export function LandingHero() {
         </VStack>
 
         <VStack gap={2} className="relative">
-          <Button href="/sign-up" variant="primary" size="lg" label="สมัครใช้งานฟรี" width="100%" />
+          <Button href="/sign-up" variant="inverse" size="lg" label="สมัครใช้งานฟรี" width="100%" />
           <Button href="/sign-in" variant="secondary" size="lg" label="เข้าสู่ระบบ" width="100%" />
           <Link href="/discover" isStandalone hasUnderline className="text-center">
             ค้นหาก๊วนแถวบ้าน →

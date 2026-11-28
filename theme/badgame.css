@@ -359,6 +359,11 @@
     --_button-radius: 9999px;
   }
 
+  .astryx-button.inverse {
+    background-color: var(--color-background-surface);
+    color: var(--color-text-accent);
+  }
+
   .astryx-badge.info {
     background-color: var(--color-background-blue);
     color: var(--color-text-blue);

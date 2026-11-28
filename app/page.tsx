@@ -1,23 +1,17 @@
-import { Card } from '@astryxdesign/core/Card';
-import { Heading } from '@astryxdesign/core/Heading';
-import { Text } from '@astryxdesign/core/Text';
-import { HStack } from '@astryxdesign/core/Stack';
-import { VStack } from '@astryxdesign/core/VStack';
-
-import { platformHighlights } from '@/server/landing/metrics';
-import { hasHighlights } from '@/domain/reports/platform';
 import { LandingHero } from '@/features/landing/LandingHero';
 
 /**
- * หน้าแรก — **[WO-3.F]**
+ * หน้าแรก — **[WO-3.F ก่อนหน้า → WO-6.7 hi-fi HA01]**
  *
- * 🔴 **static/ISR ห้ามเป็น `force-dynamic`** (DoD ของใบนี้ — ตรวจได้จากผลลัพธ์ `npm run build`)
+ * 🔴 **static/ISR ห้ามเป็น `force-dynamic`** (DoD เดิม — ตรวจได้จากผลลัพธ์ `npm run build`)
  *    ⇒ ห้ามเรียก `cookies()` / `headers()` / `supabaseServer()` ในไฟล์นี้เด็ดขาด
  *      แตะอย่างใดอย่างหนึ่งเมื่อไหร่ Next จะสลับหน้านี้เป็น dynamic ให้เงียบๆ
  *
- * 🔴 ตัวเลขมาจาก `daily_metrics` (rollup) เท่านั้น — ไม่ query ตารางธุรกรรมสด
- *    และ **ไม่มีข้อมูลของก๊วนใดก๊วนหนึ่งบนหน้านี้เลย** (ไม่มีชื่อก๊วน ไม่มีรายชื่อคน)
- *    คนที่อยากเห็นก๊วนต้องไปหน้า `/discover` ซึ่งกรอง `is_public` + `features.discovery` ให้แล้ว
+ * HA01 คือ hero เต็มจอล้วนๆ ไม่มีการ์ดสถิติ/feature-grid ข้างล่าง (planner เทียบ hi-fi
+ * กับ prod ตรงๆ แล้วสั่งตัด) — การ์ด "30 วันที่ผ่านมาบนระบบ" ของเดิม (`platformHighlights`
+ * จาก `daily_metrics` rollup, WO-3.F) ถูกตัดออกจากหน้านี้ตามนั้น ตัว query/helper เดิมยังอยู่
+ * ที่ `server/landing/metrics.ts` + `domain/reports/platform.ts` เผื่อมีหน้าอื่นมาใช้ต่อ —
+ * ไม่ได้ลบไฟล์เหล่านั้น (ไม่ใช่เจ้าของ)
  */
 export const revalidate = 3600;
 
@@ -27,44 +21,10 @@ export const metadata = {
     'เปิดนัด ลงชื่อ คิวรอ เช็คอิน จัดคู่ และเก็บเงินค่าสนาม/ค่าลูก ครบในระบบเดียว',
 };
 
-export default async function LandingPage() {
-  const highlights = await platformHighlights();
-  const showNumbers = highlights !== null && hasHighlights(highlights);
-
+export default function LandingPage() {
   return (
     <main>
       <LandingHero />
-
-      {showNumbers ? (
-        <div className="mx-auto max-w-3xl p-6">
-          <Card padding={4} variant="muted">
-            <VStack gap={2}>
-              <Text>30 วันที่ผ่านมาบนระบบ</Text>
-
-              <HStack gap={6} wrap="wrap">
-                <Stat label="นัดที่จัด" value={highlights.sessionsHeld} />
-                <Stat label="เกมที่ลง" value={highlights.gamesPlayed} />
-                <Stat label="สมาชิกใหม่" value={highlights.newMembers} />
-              </HStack>
-
-              {/*
-                บอกวันล่าสุดที่มีข้อมูลเสมอ — rollup รันรายคืน ตัวเลขจึงตามหลังของจริงได้
-                ถ้าไม่บอก คนอ่านจะเข้าใจว่าเป็นตัวเลข ณ วินาทีนี้
-              */}
-              <Text>ข้อมูลถึงวันที่ {highlights.latestDate} (สรุปรายคืน)</Text>
-            </VStack>
-          </Card>
-        </div>
-      ) : null}
     </main>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <VStack gap={0.5}>
-      <Heading level={3}>{value.toLocaleString('th-TH')}</Heading>
-      <Text>{label}</Text>
-    </VStack>
   );
 }

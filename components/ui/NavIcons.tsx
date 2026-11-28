@@ -106,3 +106,25 @@ export const NAV_ICONS: Record<NavIconKey, NavIconSource> = {
     </>,
   ),
 };
+
+/**
+ * ไอคอนตกแต่งเฉพาะหน้า — **[WO-6.7 · hi-fi HA01]**
+ *
+ * ไม่ใช่เมนูนำทาง จึงไม่ขึ้น `NavIconKey`/`NAV_ICONS` (ตัวนั้นผูกกับ `buildGangMenu`
+ * ใน `domain/navigation/gang-menu.ts` โดยเฉพาะ) — export แยกแบบ `NavIconSource`
+ * เดี่ยวๆ ด้วย `base()` ตัวเดียวกัน ให้หน้าไหนก็ import ไปใช้กับ `<Icon icon={...}>` ได้ตรงๆ
+ */
+export const LIGHTBULB_ICON: NavIconSource = base(
+  <>
+    <path d="M12 2a7 7 0 0 0-4 12.6c.6.5 1 1.2 1 2.4h6c0-1.2.4-1.9 1-2.4A7 7 0 0 0 12 2Z" />
+    <path d="M9 18h6" />
+    <path d="M10 22h4" />
+  </>,
+);
+
+export const RECEIPT_ICON: NavIconSource = base(
+  <>
+    <path d="M6 2h12v18l-2-1.5L14 20l-2-1.5L10 20l-2-1.5L6 20V2Z" />
+    <path d="M9 7h6M9 11h6M9 15h4" />
+  </>,
+);

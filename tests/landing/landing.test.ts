@@ -55,8 +55,11 @@ describe('WO-3.F DoD — หน้าแรกต้องยัง static/ISR',
     expect(pageCode).not.toMatch(/supabaseServer|requireUser|currentUser/);
   });
 
-  it('🔴 อ่านตัวเลขผ่าน `platformHighlights()` (daily_metrics) ไม่ query ตารางอื่นเอง', () => {
-    expect(pageCode).toMatch(/platformHighlights/);
+  it('🔴 [WO-6.7 hi-fi HA01] ไม่มีการ์ดสถิติแล้ว — เหลือแค่ hero เต็มจอ ไม่มี query ตารางใดบนหน้านี้', () => {
+    // planner เทียบ HA01 กับ prod ตรงๆแล้วสั่งตัดการ์ด "30 วันที่ผ่านมาบนระบบ" ออก
+    // (ของเดิมอ่านผ่าน platformHighlights() เท่านั้น — logic/ฟังก์ชันยังอยู่ ไม่ได้ลบ
+    // เผื่อหน้าอื่นมาเรียกใช้ ดู describe บล็อกถัดไปที่ยังเทสต์ตัว pure function ตามเดิม)
+    expect(pageCode).not.toMatch(/platformHighlights/);
     // ไม่มีการยิงตารางธุรกรรมสดจากหน้าแรก
     expect(pageCode).not.toMatch(/from\(['"](sessions|games|session_charges|payments|gangs)['"]\)/);
   });
