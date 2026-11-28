@@ -8,6 +8,11 @@ describe('WO-6.8 #35 notification presentation boundaries', () => {
     expect(panel).toContain('กรองการแจ้งเตือน');
     expect(panel).toContain('50 รายการล่าสุด');
   });
+  it('matches hi-fi HG35: colored per-type icon badge and a live unread count on the tab (not just color)', () => {
+    expect(panel).toContain('EVENT_ICON');
+    expect(panel).toContain('totalUnread > 0 ? `ยังไม่อ่าน ${totalUnread}` : \'ยังไม่อ่าน\'');
+    expect(panel).toContain('<Icon icon={meta.icon} color={meta.color}');
+  });
   it('does not expose raw event identifiers as fallback labels', () => {
     expect(panel).not.toContain('?? n.eventType');
     expect(panel).toContain('การแจ้งเตือนจากก๊วน');

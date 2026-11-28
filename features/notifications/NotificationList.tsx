@@ -4,6 +4,7 @@ import { actionError } from '@/lib/i18n/error-text';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { Card } from '@astryxdesign/core/Card';
+import { Icon, type IconName } from '@astryxdesign/core/Icon';
 import { Text } from '@astryxdesign/core/Text';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
@@ -35,14 +36,27 @@ const EVENT_LABELS: Record<string, string> = {
   'gang.join_decided': 'ผลคำขอเข้าก๊วนของคุณ',
 };
 
-export function NotificationList({ items }: { items: NotificationRow[] }) {
+// hi-fi HG35: แต่ละแถวมีไอคอนวงกลมสีตามประเภท (ไม่ใช่สีเดียวทั้งหมด)
+const EVENT_ICON: Record<string, { icon: IconName; color: 'accent' | 'warning' | 'success' | 'secondary'; circle: string }> = {
+  'session.opened': { icon: 'calendar', color: 'accent', circle: 'bg-accent-muted' },
+  'session.reminder': { icon: 'clock', color: 'secondary', circle: 'bg-muted' },
+  'waitlist.promoted': { icon: 'arrowUp', color: 'accent', circle: 'bg-accent-muted' },
+  'payment.due': { icon: 'warning', color: 'warning', circle: 'bg-warning-muted' },
+  'payment.overdue': { icon: 'warning', color: 'warning', circle: 'bg-warning-muted' },
+  'announcement.published': { icon: 'info', color: 'secondary', circle: 'bg-muted' },
+  'gang.join_requested': { icon: 'info', color: 'secondary', circle: 'bg-muted' },
+  'gang.join_decided': { icon: 'success', color: 'success', circle: 'bg-success-muted' },
+};
+const DEFAULT_ICON = { icon: 'info' as IconName, color: 'secondary' as const, circle: 'bg-muted' };
+
+export function NotificationList({ items, totalUnread }: { items: NotificationRow[]; totalUnread: number }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   const [filter, setFilter] = useState('all');
   const busy = useRef(false);
-  const unread = items.filter((n) => n.readAt === null);
+  const localUnread = items.filter((n) => n.readAt === null).length;
   const visible = items.filter((n) => filter === 'all' ||
     (filter === 'unread' && n.readAt === null) ||
     (filter === 'money' && n.eventType.startsWith('payment.')) ||
@@ -68,13 +82,13 @@ export function NotificationList({ items }: { items: NotificationRow[] }) {
   return (
     <VStack gap={4} aria-busy={pending}>
       <HStack justify="between" gap={3} wrap="wrap" align="center">
-        <Text color="secondary" size="sm">แสดง 50 รายการล่าสุด · ยังไม่อ่านในรายการนี้ {unread.length}</Text>
-        {unread.length > 0 ? <Button label="อ่านทั้งหมด" variant="secondary" className="min-h-11"
+        <Text color="secondary" size="sm">แสดง 50 รายการล่าสุด · ยังไม่อ่านในรายการนี้ {localUnread}</Text>
+        {totalUnread > 0 ? <Button label="อ่านทั้งหมด" variant="secondary" className="min-h-11"
           isDisabled={pending} onClick={() => run(markAllRead)}><Text>อ่านทั้งหมด</Text></Button> : null}
       </HStack>
       <SegmentedControl label="กรองการแจ้งเตือน" size="lg" layout="fill" value={filter} onChange={setFilter}>
         <SegmentedControlItem value="all" label="ทั้งหมด" />
-        <SegmentedControlItem value="unread" label="ยังไม่อ่าน" />
+        <SegmentedControlItem value="unread" label={totalUnread > 0 ? `ยังไม่อ่าน ${totalUnread}` : 'ยังไม่อ่าน'} />
         <SegmentedControlItem value="money" label="เงิน" />
         <SegmentedControlItem value="session" label="นัด" />
       </SegmentedControl>
@@ -84,7 +98,12 @@ export function NotificationList({ items }: { items: NotificationRow[] }) {
         <Text color="secondary">ข่าวสารและความเคลื่อนไหวของก๊วนจะแสดงที่นี่</Text>
         {filter !== 'all' ? <Button label="ดูทั้งหมด" variant="secondary" className="min-h-11" onClick={() => setFilter('all')}><Text>ดูทั้งหมด</Text></Button> : null}
       </VStack></Card> : <Card padding={4}><VStack as="ul" gap={0} className="m-0 list-none p-0">
-        {visible.map((n) => <HStack as="li" key={n.id} align="start" gap={3} className="border-b border-divider py-4 last:border-b-0">
+        {visible.map((n) => {
+          const meta = EVENT_ICON[n.eventType] ?? DEFAULT_ICON;
+          return <HStack as="li" key={n.id} align="start" gap={3} className="border-b border-divider py-4 last:border-b-0">
+          <VStack className={`size-9 shrink-0 items-center justify-center rounded-md ${meta.circle}`}>
+            <Icon icon={meta.icon} color={meta.color} size="sm" />
+          </VStack>
           <VStack gap={1} className="min-w-0 flex-1">
             <Text weight={n.readAt === null ? 'semibold' : undefined}>{EVENT_LABELS[n.eventType] ?? 'การแจ้งเตือนจากก๊วน'}</Text>
             {n.sessionTitle ? <Text color="secondary" size="sm" className="break-words">{n.sessionTitle}</Text> : null}
@@ -96,7 +115,8 @@ export function NotificationList({ items }: { items: NotificationRow[] }) {
             <Button variant="ghost" label="อ่านแล้ว" className="min-h-11" isDisabled={pending}
               onClick={() => run(() => markNotificationRead(n.id))}><Text>อ่านแล้ว</Text></Button>
           </VStack> : null}
-        </HStack>)}
+        </HStack>;
+        })}
       </VStack></Card>}
     </VStack>
   );

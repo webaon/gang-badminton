@@ -9,7 +9,7 @@ import { actionError } from '@/lib/i18n/error-text';
 const h = vi.hoisted(() => ({
   slots: [] as unknown[], cursor: 0, refresh: vi.fn(), one: vi.fn(), all: vi.fn(),
   auth: vi.fn(), server: vi.fn(), from: vi.fn(), select: vi.fn(), eq: vi.fn(),
-  neq: vi.fn(), order: vi.fn(), limit: vi.fn(),
+  neq: vi.fn(), order: vi.fn(), limit: vi.fn(), is: vi.fn(),
 }));
 vi.mock('react', async (original) => ({
   ...await original<typeof import('react')>(),
@@ -33,7 +33,7 @@ vi.mock('@/lib/supabase/server', () => ({ supabaseServer: h.server }));
 
 type Props = {
   children?: ReactNode; label?: string; title?: string; value?: string; as?: string;
-  isDisabled?: boolean; 'aria-busy'?: boolean; items?: NotificationRow[];
+  isDisabled?: boolean; 'aria-busy'?: boolean; items?: NotificationRow[]; totalUnread?: number;
   tone?: string; actions?: { label: string; href?: string }[];
   onClick?: () => Promise<unknown> | void; onChange?: (value: string) => void;
 };
@@ -60,7 +60,9 @@ const rows: NotificationRow[] = [
 ].map(([id, eventType, readAt]) => ({
   id: id!, eventType: eventType!, readAt, sessionTitle: `title-${id}`, createdAt: '2026-01-01T00:00:00Z',
 }));
-function render(items = rows) { h.cursor = 0; return NotificationList({ items }); }
+function render(items = rows, totalUnread = items.filter((r) => r.readAt === null).length) {
+  h.cursor = 0; return NotificationList({ items, totalUnread });
+}
 function ids(tree: ReactNode) { return nodes(tree).filter((n) => n.props.as === 'li').map((n) => n.key); }
 function banners(tree: ReactNode) { return nodes(tree).filter((n) => n.props.title).map((n) => n.props.title); }
 function execute(tree: ReactNode, kind: 'one' | 'all') {
@@ -70,9 +72,10 @@ beforeEach(() => {
   vi.resetAllMocks(); h.slots = []; h.cursor = 0;
   h.one.mockResolvedValue({ success: true }); h.all.mockResolvedValue({ success: true });
   h.auth.mockResolvedValue({ id: 'viewer-exact-id' });
-  const query = { select: h.select, eq: h.eq, neq: h.neq, order: h.order, limit: h.limit };
+  const query = { select: h.select, eq: h.eq, neq: h.neq, order: h.order, limit: h.limit, is: h.is };
   for (const fn of [h.from, h.select, h.eq, h.neq, h.order]) fn.mockReturnValue(query);
   h.server.mockResolvedValue({ from: h.from }); h.limit.mockResolvedValue({ data: [], error: null });
+  h.is.mockResolvedValue({ count: 0, error: null });
 });
 
 describe('WO-6.8 #35 offline notification behavior', () => {
@@ -80,7 +83,7 @@ describe('WO-6.8 #35 offline notification behavior', () => {
     const tree = render();
     expect(nodes(tree).filter((n) => n.props.value && n.props.label !== 'กรองการแจ้งเตือน')
       .map((n) => [n.props.value, n.props.label])).toEqual([
-      ['all', 'ทั้งหมด'], ['unread', 'ยังไม่อ่าน'], ['money', 'เงิน'], ['session', 'นัด'],
+      ['all', 'ทั้งหมด'], ['unread', 'ยังไม่อ่าน 5'], ['money', 'เงิน'], ['session', 'นัด'],
     ]);
     const expected = {
       all: rows.map((r) => r.id), unread: ['opened', 'due', 'promoted', 'announcement', 'unknown'],
@@ -161,16 +164,26 @@ describe('notification server page query boundary', () => {
   it('keeps the authenticated in-app nonfailed latest-50 query and true empty list', async () => {
     const tree = await NotificationsPage();
     expect(h.auth).toHaveBeenCalledExactlyOnceWith('/notifications');
-    expect(h.from).toHaveBeenCalledExactlyOnceWith('notifications');
-    expect(h.select).toHaveBeenCalledExactlyOnceWith('id, event_type, payload, created_at, read_at, status');
-    expect(h.eq.mock.calls).toEqual([['recipient_id', 'viewer-exact-id'], ['channel', 'in_app']]);
-    expect(h.neq).toHaveBeenCalledExactlyOnceWith('status', 'failed');
+    expect(h.from).toHaveBeenCalledTimes(2);
+    expect(h.from).toHaveBeenNthCalledWith(1, 'notifications');
+    expect(h.from).toHaveBeenNthCalledWith(2, 'notifications');
+    expect(h.select).toHaveBeenNthCalledWith(1, 'id, event_type, payload, created_at, read_at, status');
+    expect(h.select).toHaveBeenNthCalledWith(2, 'id', { count: 'exact', head: true });
+    expect(h.eq.mock.calls).toEqual([
+      ['recipient_id', 'viewer-exact-id'], ['channel', 'in_app'],
+      ['recipient_id', 'viewer-exact-id'], ['channel', 'in_app'],
+    ]);
+    expect(h.neq).toHaveBeenCalledTimes(2);
+    expect(h.neq).toHaveBeenNthCalledWith(1, 'status', 'failed');
+    expect(h.neq).toHaveBeenNthCalledWith(2, 'status', 'failed');
     expect(h.order).toHaveBeenCalledExactlyOnceWith('created_at', { ascending: false });
     expect(h.limit).toHaveBeenCalledExactlyOnceWith(50);
+    expect(h.is).toHaveBeenCalledExactlyOnceWith('read_at', null);
     const list = nodes(tree).find((n) => n.type === NotificationList);
     expect(list?.props.items).toEqual([]);
+    expect(list?.props.totalUnread).toBe(0);
     expect(nodes(tree).some((n) => n.type === StatePanel)).toBe(false);
-    expect(text(render(list!.props.items!))).toContain('ยังไม่มีการแจ้งเตือน');
+    expect(text(render(list!.props.items!, list!.props.totalUnread!))).toContain('ยังไม่มีการแจ้งเตือน');
   });
   it('maps successful query rows without changing identity or read status', async () => {
     h.limit.mockResolvedValueOnce({ data: [{ id: 'exact-row', event_type: 'payment.due',
@@ -178,6 +191,21 @@ describe('notification server page query boundary', () => {
     const list = nodes(await NotificationsPage()).find((n) => n.type === NotificationList);
     expect(list?.props.items).toEqual([{ id: 'exact-row', eventType: 'payment.due',
       sessionTitle: 'รอบเย็น', createdAt: rows[0].createdAt, readAt: null }]);
+  });
+  it('sources the displayed unread count from the dedicated count query, not from the capped 50-row list', async () => {
+    // 1 row loaded is unread, but the true total-unread count query says 12 — the UI must show 12, not 1.
+    h.limit.mockResolvedValueOnce({ data: [{ id: 'exact-row', event_type: 'payment.due',
+      payload: { session_title: 'รอบเย็น' }, created_at: rows[0].createdAt, read_at: null }], error: null });
+    h.is.mockResolvedValueOnce({ count: 12, error: null });
+    const tree = await NotificationsPage();
+    const list = nodes(tree).find((n) => n.type === NotificationList);
+    expect(list?.props.items).toHaveLength(1);
+    expect(list?.props.totalUnread).toBe(12);
+    const rendered = render(list!.props.items!, list!.props.totalUnread!);
+    expect(control(rendered, 'กรองการแจ้งเตือน')).toBeDefined();
+    const tab = nodes(rendered).find((n) => n.props.value === 'unread');
+    expect(tab?.props.label).toBe('ยังไม่อ่าน 12');
+    expect(text(rendered)).toContain('ยังไม่อ่านในรายการนี้ 1');
   });
   it.each([null, []])('does not masquerade query error with data %j as an empty inbox', async (data) => {
     h.limit.mockResolvedValueOnce({ data, error: { code: 'XX000', message: 'private database detail' } });
