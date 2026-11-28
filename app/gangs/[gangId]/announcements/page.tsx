@@ -6,6 +6,7 @@ import { requireUser } from '@/lib/supabase/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { can } from '@/domain/permissions/can';
 import type { GangRole } from '@/domain/permissions/types';
+import { lineStatus } from '@/server/actions/line';
 import {
   AnnouncementsPanel,
   type AnnouncementRow,
@@ -75,6 +76,12 @@ export default async function AnnouncementsPage({
     imageCount: (a.image_urls ?? []).length,
   }));
 
+  const canManage = can({ role }, 'announcement.manage');
+  // แสดง "ส่งเข้า LINE OA" ตามสถานะจริงเท่านั้น (hi-fi HG37) — ไม่มี toggle ควบคุมเอง
+  // (publish_announcement enqueue ให้ทุกช่องอัตโนมัติอยู่แล้ว ไม่ใช่สิ่งที่ผู้โพสต์เลือกต่อโพสต์)
+  const line = canManage ? await lineStatus(gangId) : null;
+  const lineConnected = line?.success === true && line.data.isEnabled;
+
   return (
     <VStack as="main" gap={4} padding={4} className="mx-auto w-full max-w-2xl">
       <Heading level={1}>ประกาศ · {gang.name}</Heading>
@@ -82,7 +89,8 @@ export default async function AnnouncementsPage({
       <AnnouncementsPanel
         gangId={gangId}
         announcements={announcements}
-        canManage={can({ role }, 'announcement.manage')}
+        canManage={canManage}
+        lineConnected={lineConnected}
       />
     </VStack>
   );
