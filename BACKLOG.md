@@ -614,3 +614,7 @@
 
 - [ ] 🟢 **[invite-to-gang]** action ชวนเพื่อนเข้าก๊วน (ทั่วไป ไม่ผูกกับ session)
 - [ ] 🟢 **[skill-level self]** สมาชิกตั้งระดับฝีมือของตัวเองในก๊วน (`gang_members.skill_level_id` ยังไม่มี action)
+
+## จาก WO-6.8 #37
+
+- [ ] 🟢 **[ปักหมุดประกาศ · HG37]** hi-fi HG37 มี แต่ยังไม่มี column / RPC
