@@ -9,6 +9,8 @@ import { actionError } from '@/lib/i18n/error-text';
 import { StatePanel } from '@/components/ui/StatePanel';
 import { baht } from '@/domain/sessions/close-view';
 import { adminLedger, type LedgerFilter } from '@/server/actions/payment-admin';
+import { PaymentReview } from './PaymentReview';
+import { adminPaymentDetail } from '@/server/actions/payment-admin';
 import { adminPaymentList } from '@/server/actions/payment-list';
 import { listGangCredits } from '@/server/actions/credit';
 import { financeReader } from '@/server/payments/admin-read';
@@ -50,16 +52,22 @@ export async function PaymentQueuePage({ params, searchParams }: Props) {
   if (!result.success) return <StatePanel fullPage={false} tone="error" title="โหลดคิวตรวจสลิปไม่ได้"
     description={actionError(result.error)} actions={[{ label: 'ลองใหม่จากหน้าแรก', href: href(path, { status, sessionId }) }, { label: 'กลับหน้านัด', href: `/gangs/${gangId}/sessions` }]} />;
   const { rows, counts, nextCursor } = result.data;
-  return <VStack gap={4} className="mx-auto w-full max-w-4xl p-4">
+  const requested = value(q, 'paymentId');
+  const selected = requested ? rows.find(row => row.paymentId === requested) : rows[0];
+  const detail = selected ? await adminPaymentDetail(selected.paymentId) : null;
+  return <VStack gap={4} className="mx-auto w-full max-w-screen-2xl p-4">
     <Navigation gangId={gangId} />
     <Heading level={1}>คิวตรวจสลิป</Heading>
-    <Text type="supporting">ตรวจทีละใบ เรียงรายการรอตรวจเก่าก่อน</Text>
+    <Text type="supporting">รอตรวจ {counts.submitted} ใบ · ตรวจทีละใบ เรียงรายการรอตรวจเก่าก่อน</Text>
     <HStack gap={2} wrap="wrap">
       {(Object.keys(PAYMENT_STATUS) as (keyof typeof PAYMENT_STATUS)[]).map((tab) => <Button key={tab}
         label={`${PAYMENT_STATUS[tab]} (${counts[tab]})`} variant={tab === status ? 'primary' : 'secondary'}
         href={href(path, { status: tab, sessionId })} />)}
     </HStack>
     {sessionId ? <Button variant="ghost" label="แสดงทุกนัด" href={href(path, { status })} /> : null}
+    <section aria-label="พื้นที่ตรวจสลิป" className="grid min-w-0 gap-4 xl:grid-cols-[minmax(14rem,0.8fr)_minmax(0,2fr)]">
+    <VStack gap={2} className="min-w-0 xl:max-h-[80dvh] xl:overflow-y-auto">
+    <Heading level={2}>รายการในคิว</Heading>
     {rows.length === 0 ? <Text>ไม่มีรายการในหน้านี้</Text> : null}
     {rows.map((row) => <Card key={row.paymentId} padding={4}>
       <VStack gap={2}>
@@ -70,9 +78,21 @@ export async function PaymentQueuePage({ params, searchParams }: Props) {
         <Text>{PAYMENT_STATUS[row.status]} · {row.hasSlip ? 'มีสลิปแนบ' : 'ยังไม่มีสลิปแนบ'}</Text>
         <Text type="supporting">นัด / รายการ: {row.sessionTitles.join(' · ') || 'ยังไม่มีรายการหนี้'}</Text>
         <Text>ยอดที่โอนจริง: {row.receivedAmount === null ? 'ยังไม่บันทึก' : baht(row.receivedAmount)}</Text>
-        <Button label="เปิดตรวจสลิป" href={`/gangs/${gangId}/payments/${row.paymentId}`} />
+        <Button label={selected?.paymentId === row.paymentId ? 'กำลังตรวจรายการนี้' : 'เลือกตรวจในหน้านี้'}
+          variant={selected?.paymentId === row.paymentId ? 'primary' : 'secondary'}
+          aria-current={selected?.paymentId === row.paymentId ? 'true' : undefined}
+          href={href(path, { status, sessionId, cursor, paymentId: row.paymentId })} />
+        <Button variant="ghost" label="เปิดตรวจสลิป" href={`/gangs/${gangId}/payments/${row.paymentId}`} />
       </VStack>
     </Card>)}
+    </VStack>
+    {detail?.success && detail.data.gangId === gangId && detail.data.id === selected?.paymentId
+      ? <PaymentReview key={detail.data.id} initial={detail.data} inline sessionTitles={selected?.sessionTitles} submittedAt={selected?.submittedAt} />
+      : <section className="grid gap-4 xl:grid-cols-2" aria-label="รายละเอียดการตรวจ">
+          <Card padding={4}><Heading level={2}>สลิปการโอน</Heading><Text>{selected ? 'เปิดสลิปไม่ได้' : 'ยังไม่มีสลิปให้ตรวจ'}</Text></Card>
+          <Card padding={4}><Heading level={2}>ตรวจยอดและยืนยัน</Heading><Text>{detail && !detail.success ? actionError(detail.error) : 'ไม่มีรายการพร้อมให้ยืนยัน'}</Text></Card>
+        </section>}
+    </section>
     <HStack gap={2} wrap="wrap">
       {cursor ? <Button label="กลับหน้าแรกของรายการ" href={href(path, { status, sessionId })} /> : null}
       {nextCursor ? <Button label="หน้าถัดไป" href={href(path, { status, sessionId, cursor: nextCursor })} /> : null}
