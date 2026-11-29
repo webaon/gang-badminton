@@ -1,5 +1,8 @@
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
+import { Heading } from '@astryxdesign/core/Heading';
+import { HStack } from '@astryxdesign/core/HStack';
+import { VStack } from '@astryxdesign/core/VStack';
 
 import { currentProfile } from '@/lib/supabase/auth';
 import { ProfileForm } from '@/features/profile/ProfileForm';
@@ -31,21 +34,23 @@ export default async function ProfilePage() {
   return (
     <main className="mx-auto max-w-2xl p-4">
       <Card padding={6}>
-        <div className="mb-4 flex items-center justify-between gap-4">
-          <h1 className="text-xl font-semibold">โปรไฟล์ของฉัน</h1>
-          <form action={signOut}>
-            <Button type="submit" variant="ghost" label="ออกจากระบบ" />
-          </form>
-        </div>
+        <VStack gap={5}>
+          <HStack align="center" justify="between" gap={4}>
+            <Heading level={1}>โปรไฟล์ของฉัน</Heading>
+            <form action={signOut}>
+              <Button type="submit" variant="ghost" label="ออกจากระบบ" />
+            </form>
+          </HStack>
 
-        <ProfileForm
-          initialDisplayName={profile?.display_name ?? ''}
-          initialPhone={profile?.phone ?? null}
-          email={user.email ?? ''}
-        />
+          <ProfileForm
+            initialDisplayName={profile?.display_name ?? ''}
+            initialPhone={profile?.phone ?? null}
+            email={user.email ?? ''}
+          />
 
-        {/* [WO-B1.c · ADR-013] ซ่อนเองเมื่อ LINE_PLATFORM_LOGIN_ENABLED ปิด */}
-        <LineAccountSection />
+          {/* [WO-B1.c · ADR-013] ซ่อนเองเมื่อ LINE_PLATFORM_LOGIN_ENABLED ปิด */}
+          <LineAccountSection />
+        </VStack>
       </Card>
     </main>
   );
