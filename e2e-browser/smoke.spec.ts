@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { localDateTime } from './date-time';
+import { fillSessionTimes } from './date-time';
 
 import { createGang, signUp, uniqueSuffix, watchConsole } from './helpers';
 
@@ -59,8 +59,7 @@ test('เส้นหลัก (ส่วนที่ครอบแล้ว): 
   await expect(page.getByLabel('ชื่อนัด')).toBeVisible({ timeout: 15_000 });
 
   await page.getByLabel('ชื่อนัด').fill(sessionTitle);
-  await page.getByLabel(/^เริ่ม \(/).fill(localDateTime(2));
-  await page.getByLabel(/^จบ \(/).fill(localDateTime(4));
+  await fillSessionTimes(page, 2, 4);
   await page.getByLabel('รับสูงสุด (คน)').fill('8');
   await page.getByRole('button', { name: 'สร้างนัด (ยังไม่เปิดรับ)' }).click();
 
