@@ -9,6 +9,7 @@
  *   5. ผู้อ่าน (getMyCredit) เรียงด้วย seq แม้ created_at สลับลำดับ
  */
 import { describe, it, expect, afterAll } from 'vitest';
+import type { Pool, PoolClient } from 'pg';
 import { pool, runConcurrently } from '../helpers/db';
 import { toSatang } from '@/domain/billing/money';
 
@@ -52,11 +53,16 @@ async function addMember(gangId: string): Promise<{ userId: string; memberId: st
 
 let monthCounter = 0;
 
-async function charge(gangId: string, memberId: string, amount: string): Promise<string> {
+async function charge(
+  gangId: string,
+  memberId: string,
+  amount: string,
+  client: Pool | PoolClient = pool,
+): Promise<string> {
   const month = new Date(Date.UTC(2010, monthCounter++ % 120, 1 + Math.floor(monthCounter / 120))).toISOString().slice(0, 10);
   const {
     rows: [c],
-  } = await pool.query<{ id: string }>(
+  } = await client.query<{ id: string }>(
     `insert into public.session_charges (gang_id, type, gang_member_id, billing_month, amount)
      values ($1, 'monthly_fee', $2, $3::date, $4) returning id`,
     [gangId, memberId, month, amount],
@@ -246,9 +252,7 @@ describe('WO-B5b-1 N1 — ออกเลขใต้ FOR UPDATE', () => {
         ...[0, 1, 2].map(() => (c: import('pg').PoolClient) =>
           c.query(`select public.apply_credit($1, $2, null, $3)`, [g.gangId, m.userId, g.owner]),
         ),
-        ...[0, 1].map(() => async () => {
-          await charge(g.gangId, m.memberId, '9.00'); // trigger auto-apply
-        }),
+        ...[0, 1].map(() => (c: PoolClient) => charge(g.gangId, m.memberId, '9.00', c)), // trigger auto-apply
       ];
       const results = await runConcurrently(jobs.length, (c, i) => jobs[i](c));
       for (const [i, r] of results.entries()) {
