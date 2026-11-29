@@ -22,6 +22,7 @@ export default async function SessionExpiredPage({
   return (
     <StatePanel
       tone="warning"
+      bottomActions
       title="เซสชันหมดอายุ"
       description="เพื่อความปลอดภัย กรุณาเข้าสู่ระบบอีกครั้ง แล้วจะพากลับมาหน้าเดิม"
       actions={[
