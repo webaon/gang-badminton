@@ -65,12 +65,15 @@ type Def = {
   selectable?: boolean;
 };
 
-/** tab bar มือถือ (hi-fi H17): นัด · ยอดเงิน · อันดับ · ฉัน */
+/** tab bar มือถือ (hi-fi H17): นัด · ยอดเงิน · อันดับ · ฉัน
+ *  🔴 [WO-6.8 #41, planner อนุมัติ] "ฉัน" ชี้ไป /gangs/:gangId/me (สถิติของฉันในก๊วนนี้
+ *  ตาม hi-fi HH41) ไม่ใช่ /profile (global, ของ frontend WO-6.7) อีกต่อไป — หน้า me
+ *  มีลิงก์ "ตั้งค่าบัญชี" ไป /profile ให้แทน ไม่แตะ features/profile/* เลย */
 const TAB_DEFS: readonly Def[] = [
   { id: 'sessions', label: 'นัด', icon: 'calendar', action: 'session.view', path: 'sessions' },
   { id: 'payments', label: 'ยอดเงิน', icon: 'wallet', action: ['payment.verify', 'payment.submit.self'], path: 'payments' },
   { id: 'stats', label: 'อันดับ', icon: 'trophy', action: 'statistics.view', path: 'stats' },
-  { id: 'profile', label: 'ฉัน', icon: 'user', action: null, path: '/profile', absolute: true },
+  { id: 'profile', label: 'ฉัน', icon: 'user', action: null, path: 'me' },
 ];
 
 /** sidebar เดสก์ท็อป + drawer มือถือ (hi-fi H10) */

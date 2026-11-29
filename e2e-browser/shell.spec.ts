@@ -58,7 +58,7 @@ test.describe('มือถือ 390×844', () => {
     await page.waitForURL(new RegExp(`/gangs/${gangId}/sessions`));
 
     await page.getByRole('link', { name: 'ฉัน', exact: true }).click();
-    await page.waitForURL(/\/profile/);
+    await page.waitForURL(new RegExp(`/gangs/${gangId}/me`));
 
     // sidebar ไม่โชว์บนมือถือ (เมนูแอดมินอยู่ใน drawer ที่ปิดอยู่)
     await page.goto(`/gangs/${gangId}/sessions`);
