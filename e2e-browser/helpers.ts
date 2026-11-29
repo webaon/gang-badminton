@@ -72,7 +72,7 @@ export async function createGang(page: Page): Promise<{ gangId: string; name: st
   const name = `ก๊วนสโมค ${uniqueSuffix()}`;
 
   await page.goto('/gangs');
-  await page.getByLabel('ชื่อก๊วน').fill(name);
+  await page.getByRole('textbox', { name: /^ชื่อก๊วน(?:\s*จำเป็น)?$/ }).fill(name);
   await page.getByRole('button', { name: 'สร้างก๊วน' }).click();
 
   // สร้างเสร็จแล้วพาไปหน้าใดหน้าหนึ่งของก๊วนนั้น ⇒ ดึง id จาก URL
