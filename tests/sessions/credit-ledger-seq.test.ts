@@ -153,7 +153,7 @@ async function expectSeqConsistent(
   roundLog?: JobLog[],
 ) {
   const { rows } = await pool.query<{ id: string; seq: string; amount: string; balance_after: string; created_at: string }>(
-    `select id, seq::text, amount::text, balance_after::text, created_at::text from public.credit_ledger
+    `select id, seq, amount::text, balance_after::text, created_at::text from public.credit_ledger
       where gang_id = $1 and user_id = $2 order by seq`,
     [gangId, userId],
   );
@@ -237,7 +237,7 @@ describe('WO-B5b-1 N1 — backfill ข้อมูลเดิม', () => {
         [g.gangId],
       );
       const { rows } = await c.query<{ id: string; seq: string }>(
-        `select id, seq::text from public.credit_ledger where gang_id = $1 and user_id = $2 order by seq`,
+        `select id, seq from public.credit_ledger where gang_id = $1 and user_id = $2 order by seq`,
         [g.gangId, m.userId],
       );
       expect(rows.map((r) => r.id)).toEqual(before);
@@ -264,7 +264,7 @@ describe('WO-B5b-1 N1 — ออกเลขใต้ FOR UPDATE', () => {
     await overpay(await verifiedPayment(g.gangId, m.userId, '1.00', g.owner), '5.00', g.owner);
 
     const { rows } = await pool.query<{ seq: string; type: string; balance_after: string }>(
-      `select seq::text, type, balance_after::text from public.credit_ledger where gang_id = $1 and user_id = $2 order by seq`,
+      `select seq, type, balance_after::text from public.credit_ledger where gang_id = $1 and user_id = $2 order by seq`,
       [g.gangId, m.userId],
     );
     expect(rows.map((r) => [r.seq, r.type, r.balance_after])).toEqual([
@@ -383,7 +383,7 @@ describe('WO-B5b-1 N1 — ผู้อ่านเรียงด้วย seq',
 
     // ตรวจ SQL ชุดเดียวกับที่ server/actions/credit.ts ใช้ (select ... order by seq desc) — action เองถูกครอบโดย member-credit-actions.test.ts
     const { rows } = await pool.query<{ seq: string; balance_after: string }>(
-      `select seq::text, balance_after::text from public.credit_ledger
+      `select seq, balance_after::text from public.credit_ledger
         where gang_id = $1 and user_id = $2 order by seq desc limit 50`,
       [g.gangId, m.userId],
     );
