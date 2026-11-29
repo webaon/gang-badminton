@@ -176,8 +176,9 @@ const MANIFEST: readonly ManifestEntry[] = [
   { file: 'server/actions/members.ts', line: 49, fn: 'assertCan', category: 'tenant', actionKind: 'literal', actions: ['gang.member.manage'], delegable: false, note: 'NEVER_DELEGABLE' },
   { file: 'server/actions/members.ts', line: 78, fn: 'assertCan', category: 'tenant', actionKind: 'literal', actions: ['gang.member.manage'], delegable: false, note: 'NEVER_DELEGABLE' },
   { file: 'server/actions/members.ts', line: 153, fn: 'assertCan', category: 'self', actionKind: 'literal', actions: ['gang.leave.self'], delegable: false },
-  { file: 'server/actions/members.ts', line: 212, fn: 'assertCan', category: 'tenant', actionKind: 'literal', actions: ['gang.ownership.transfer'], delegable: false, note: 'NEVER_DELEGABLE' },
-  { file: 'server/actions/members.ts', line: 242, fn: 'assertCan', category: 'tenant', actionKind: 'literal', actions: ['gang.member.manage'], delegable: false, note: 'NEVER_DELEGABLE' },
+  { file: 'server/actions/members.ts', line: 220, fn: 'assertCan', category: 'self', actionKind: 'literal', actions: ['gang.member.skill.self'], delegable: false, note: 'gap 6.7, เจ้าของงานอนุมัติ 24 พ.ย. 2026 — set_my_skill_level() DB function' },
+  { file: 'server/actions/members.ts', line: 257, fn: 'assertCan', category: 'tenant', actionKind: 'literal', actions: ['gang.ownership.transfer'], delegable: false, note: 'NEVER_DELEGABLE' },
+  { file: 'server/actions/members.ts', line: 287, fn: 'assertCan', category: 'tenant', actionKind: 'literal', actions: ['gang.member.manage'], delegable: false, note: 'NEVER_DELEGABLE' },
 
   // ---- server/actions/membership.ts ----
   { file: 'server/actions/membership.ts', line: 59, fn: 'assertCan', category: 'tenant', actionKind: 'literal', actions: ['gang.pricing.manage'], delegable: false, note: 'NEVER_DELEGABLE' },
@@ -249,8 +250,9 @@ const MANIFEST: readonly ManifestEntry[] = [
   { file: 'server/gangs/members-loader.ts', line: 20, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['gang.member.manage'], delegable: false, note: 'WO-6.6a page gate moved to server-only loader and wired to permission context' },
   { file: 'server/gangs/settings-loader.ts', line: 24, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['gang.update'], delegable: false, note: 'WO-6.6a page gate moved to server-only loader and wired to permission context' },
   { file: 'app/gangs/[gangId]/liff/page.tsx', line: 57, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['line.link.self'], delegable: false, deferred: 'frontend-page-gate' },
-  { file: 'app/gangs/[gangId]/stats/page.tsx', line: 50, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['statistics.view'], delegable: false, deferred: 'frontend-page-gate', note: 'self-view, not statistics.view.all' },
-  { file: 'app/gangs/[gangId]/stats/page.tsx', line: 102, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['gang.finance.view'], delegable: true, deferred: 'frontend-page-gate' },
+  { file: 'server/gangs/stats-loader.ts', line: 45, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['statistics.view'], delegable: false, note: 'WO-6.8 #39a reskin — page gate moved from app/gangs/[gangId]/stats/page.tsx into a server-only loader, same precedent as WO-6.6a members/settings-loader (no longer deferred)' },
+  { file: 'server/gangs/stats-loader.ts', line: 70, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['statistics.view.all'], delegable: true, note: 'WO-6.8 #39a — was gang.finance.view at the old app/ page:102 (reused as a same-ADMIN-array proxy for "sees everyone"); switched to the semantically correct statistics.view.all action deciding whether RankingPanel shows the full leaderboard vs a self-only card' },
+  { file: 'server/gangs/me-loader.ts', line: 56, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['statistics.view'], delegable: false, note: 'WO-6.8 #41 — self-stats loader; shows/hides the stat grid, not a page gate (everyone with gang.view can reach /gangs/:id/me)' },
   { file: 'app/gangs/[gangId]/membership/page.tsx', line: 57, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['gang.finance.view'], delegable: true, deferred: 'frontend-page-gate' },
   { file: 'app/gangs/[gangId]/membership/page.tsx', line: 148, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['billing.close'], delegable: true, deferred: 'frontend-page-gate' },
   { file: 'app/gangs/[gangId]/sessions/[sessionId]/scan/page.tsx', line: 61, fn: 'can', category: 'ui', actionKind: 'literal', actions: ['registration.checkin'], delegable: true, deferred: 'frontend-page-gate' },
@@ -313,7 +315,8 @@ describe('R-roles-3 — guard-site inventory + Phase-2 wiring verification (no D
     const usedNonDelegable = new Set(
       MANIFEST.flatMap((e) => e.actions).filter((a) => !DELEGABLE_SET.has(a) && a !== 'payment.submit.self'
         && a !== 'credit.read.self' && a !== 'registration.create.self' && a !== 'registration.cancel.self'
-        && a !== 'gang.leave.self' && a !== 'line.link.self' && a !== 'statistics.view' && a !== 'announcement.view'),
+        && a !== 'gang.leave.self' && a !== 'line.link.self' && a !== 'statistics.view' && a !== 'announcement.view'
+        && a !== 'gang.member.skill.self'),
     );
     for (const a of usedNonDelegable) expect(NEVER_SET.has(a), a).toBe(true);
   });
@@ -332,7 +335,7 @@ describe('R-roles-3 — guard-site inventory + Phase-2 wiring verification (no D
       public: byCategory('public'),
       ui: byCategory('ui'),
       total: MANIFEST.length,
-    }).toEqual({ tenant: 57, self: 7, org: 0, public: 0, ui: 19, total: 83 });
+    }).toEqual({ tenant: 57, self: 8, org: 0, public: 0, ui: 20, total: 85 });
   });
 
   it('Phase-2 scope: tenant-category sites needing the loader (delegable true/mixed, excluding Q2ก-exempt templates.ts)', () => {
@@ -367,7 +370,7 @@ describe('R-roles-3 — guard-site inventory + Phase-2 wiring verification (no D
 
   it('remaining app page-gate sites are deferred; WO-6.6a members/settings moved to wired loaders', () => {
     const deferred = MANIFEST.filter((e) => e.deferred === 'frontend-page-gate');
-    expect(deferred.length).toBe(9);
+    expect(deferred.length).toBe(7);
     for (const file of ['server/gangs/members-loader.ts', 'server/gangs/settings-loader.ts']) {
       expect(MANIFEST.some(e => e.file === file && !e.deferred)).toBe(true);
       expect(stripComments(read(file))).toContain('loadGangPermissionContext(gangId, user.id)');

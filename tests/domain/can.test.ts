@@ -35,6 +35,8 @@ const EXPECTED: Record<GangRole, Action[]> = {
     'gang.leave.self',
     // [WO-B5a · ADR-010]
     'credit.read.self',
+    // [gap 6.7, เจ้าของงานอนุมัติ 24 พ.ย. 2026] ตั้งระดับฝีมือของตัวเองในก๊วนนี้ — ทุก role
+    'gang.member.skill.self',
   ],
   admin: [
     'gang.view',
@@ -51,6 +53,8 @@ const EXPECTED: Record<GangRole, Action[]> = {
     'gang.leave.self',
     // [WO-B5a · ADR-010]
     'credit.read.self',
+    // [gap 6.7, เจ้าของงานอนุมัติ 24 พ.ย. 2026]
+    'gang.member.skill.self',
     'credit.read.other',
     'credit.overpayment.record',
     'credit.topup',
@@ -141,6 +145,18 @@ describe('can() — mapping role → สิทธิ์', () => {
       expect(can({ role }, 'gang.leave.self'), role).toBe(true);
     }
     expect(can({ role: null }, 'gang.leave.self')).toBe(false);
+  });
+
+  it('🔴 [gap 6.7, เจ้าของงานอนุมัติ] ตั้งระดับฝีมือของตัวเอง = ทุก role ที่เป็นสมาชิก ไม่ใช่คนนอก', () => {
+    for (const role of GANG_ROLES) {
+      expect(can({ role }, 'gang.member.skill.self'), role).toBe(true);
+    }
+    expect(can({ role: null }, 'gang.member.skill.self')).toBe(false);
+    // แอดมินองค์กร (ไม่ได้เป็นสมาชิกก๊วนนี้ตรงๆ) ได้สิทธิ์ระดับแอดมินในก๊วนใดก็ได้ขององค์กรนั้น
+    // (เหมือน gang.update/session.create ด้านบน) ⇒ can() ตอบ true ตามตารางสิทธิ์ของ admin ปกติ —
+    // แต่ตรวจจริงว่า "มีแถวสมาชิกให้แก้หรือไม่" เป็นหน้าที่ของ set_my_skill_level() DB function
+    // (ซึ่งน่าจะ NOT_GANG_MEMBER เพราะ org-admin ไม่มีแถว gang_members ของก๊วนนี้)
+    expect(can({ role: null, orgRole: 'admin' }, 'gang.member.skill.self')).toBe(true);
   });
 });
 
