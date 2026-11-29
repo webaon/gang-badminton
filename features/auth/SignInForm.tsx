@@ -6,7 +6,9 @@ import { useState, type FormEvent } from 'react';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { FormLayout } from '@astryxdesign/core/FormLayout';
+import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
+import { VStack } from '@astryxdesign/core/VStack';
 
 import { signInWithMagicLink, signInWithPassword, startLineSignIn } from '@/server/actions/auth';
 
@@ -20,6 +22,9 @@ import { signInWithMagicLink, signInWithPassword, startLineSignIn } from '@/serv
  * **[WO-B1.a · ADR-013]** `lineEnabled` = flag ฝั่ง server (ส่งมาจาก page) · `initialError` = ข้อความตายตัวที่ page แปลงจาก `?error=` แล้ว
  * 🔴 ปุ่ม LINE ต้องเป็น `onClick → window.location.href` เท่านั้น ห้ามทำเป็น `<form action>`
  *    (CSP `form-action 'self'` — ดู ADR-013 §6.1)
+ *
+ * รีสกินตาม hi-fi HA04 **[WO-6.7b]** — ตัด "ลืมรหัสผ่าน?" ของ hi-fi ออก เพราะยังไม่มี
+ * reset-password action ฝั่ง server เลย (ไม่เพิ่ม backend ตามโจทย์) ลง BACKLOG แยก
  */
 export function SignInForm({
   next,
@@ -93,9 +98,9 @@ export function SignInForm({
   }
 
   return (
-    <>
+    <VStack gap={4}>
       {lineEnabled ? (
-        <div className="mb-4">
+        <VStack gap={2}>
           <Button
             type="button"
             variant="primary"
@@ -103,51 +108,49 @@ export function SignInForm({
             onClick={onLineSignIn}
             isLoading={pending}
           />
-          <p className="mt-3 text-center text-sm">หรือเข้าสู่ระบบด้วยอีเมล</p>
-        </div>
+          <Text type="supporting" size="sm" className="text-center">
+            หรือเข้าสู่ระบบด้วยอีเมล
+          </Text>
+        </VStack>
       ) : null}
       <form onSubmit={onPasswordSubmit} noValidate>
-      <FormLayout direction="vertical">
-        <TextInput
-          type="email"
-          label="อีเมล"
-          value={email}
-          onChange={setEmail}
-          isRequired
-          htmlName="email"
-        />
-        <TextInput
-          type="password"
-          label="รหัสผ่าน"
-          value={password}
-          onChange={setPassword}
-          description="ถ้ายังไม่มีรหัสผ่าน ใช้ปุ่มส่งลิงก์เข้าอีเมลแทนได้"
-          htmlName="current-password"
-        />
-      </FormLayout>
+        <VStack gap={4}>
+          <Text type="supporting">ยินดีต้อนรับกลับ — พร้อมลงสนามหรือยัง?</Text>
 
-      {error ? (
-        <div className="mt-3">
-          <Banner status="error" title={error} />
-        </div>
-      ) : null}
-      {notice ? (
-        <div className="mt-3">
-          <Banner status="success" title={notice} />
-        </div>
-      ) : null}
+          <FormLayout direction="vertical">
+            <TextInput
+              type="email"
+              label="อีเมล"
+              value={email}
+              onChange={setEmail}
+              isRequired
+              htmlName="email"
+            />
+            <TextInput
+              type="password"
+              label="รหัสผ่าน"
+              value={password}
+              onChange={setPassword}
+              description="ถ้ายังไม่มีรหัสผ่าน ใช้ปุ่มส่งลิงก์เข้าอีเมลแทนได้"
+              htmlName="current-password"
+            />
+          </FormLayout>
 
-      <div className="mt-4 flex flex-col gap-2">
-        <Button type="submit" variant="primary" label="เข้าสู่ระบบ" isLoading={pending} />
-        <Button
-          type="button"
-          variant="ghost"
-          label="ส่งลิงก์เข้าอีเมลแทน"
-          onClick={onMagicLink}
-          isDisabled={pending || email.trim() === ''}
-        />
-      </div>
-    </form>
-    </>
+          {error ? <Banner status="error" title={error} /> : null}
+          {notice ? <Banner status="success" title={notice} /> : null}
+
+          <VStack gap={2}>
+            <Button type="submit" variant="primary" label="เข้าสู่ระบบ" isLoading={pending} />
+            <Button
+              type="button"
+              variant="secondary"
+              label="ส่งลิงก์เข้าอีเมลแทน"
+              onClick={onMagicLink}
+              isDisabled={pending || email.trim() === ''}
+            />
+          </VStack>
+        </VStack>
+      </form>
+    </VStack>
   );
 }

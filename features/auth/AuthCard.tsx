@@ -1,4 +1,6 @@
 import { Card } from '@astryxdesign/core/Card';
+import { Heading } from '@astryxdesign/core/Heading';
+import { VStack } from '@astryxdesign/core/VStack';
 import type { ReactNode } from 'react';
 
 /**
@@ -11,8 +13,10 @@ export function AuthCard({ title, children }: { title: string; children: ReactNo
   return (
     <main className="flex min-h-dvh items-center justify-center p-4">
       <Card maxWidth={420} padding={6} elevation="low">
-        <h1 className="mb-4 text-xl font-semibold">{title}</h1>
-        {children}
+        <VStack gap={4}>
+          <Heading level={1}>{title}</Heading>
+          {children}
+        </VStack>
       </Card>
     </main>
   );

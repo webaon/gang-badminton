@@ -28,7 +28,7 @@ export default async function SignInPage({
       <p className="mt-4 text-sm">
         ยังไม่มีบัญชี?{' '}
         <Link href="/sign-up" className="underline">
-          สมัครสมาชิก
+          สมัครฟรี
         </Link>
       </p>
     </AuthCard>
