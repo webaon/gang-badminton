@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { Pool } from 'pg';
 import { mkdir } from 'node:fs/promises';
-import { pool } from '../tests/helpers/db';
+import { POOLED_URL } from '../tests/helpers/db';
 import { createGang, signUp, uniqueSuffix } from './helpers';
 
 /**
@@ -8,8 +9,13 @@ import { createGang, signUp, uniqueSuffix } from './helpers';
  * SAME RPC (enqueue_session_notification) the "เปิดรับสมัคร" server action calls, real
  * mark-read/mark-all persistence against the DB, filters, and 390/1280 light/dark screenshots.
  * Fixture-scoped only: one new signUp identity + one gang created by this test.
+ *
+ * 🔴 Own Pool, not the shared tests/helpers/db singleton — Playwright workers:1 reuses one
+ *    Node process across spec files, so calling pool.end() on the shared pool here would
+ *    kill it for every OTHER spec file still running in that worker (reported by QA, same
+ *    pattern already used in admin-wallet.spec.ts).
  */
-
+const pool = new Pool({ connectionString: POOLED_URL });
 test.afterAll(async () => { await pool.end(); });
 
 async function openSession(gangId: string, ownerId: string): Promise<string> {
