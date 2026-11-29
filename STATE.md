@@ -296,6 +296,8 @@ npm run test:e2e  # Playwright smoke (ต้อง build ด้วย NEXT_PUBLI
 | 6.8 | Growth screens + หน้าแรก — backend #38 CSV export ✅ QA PASS ที่ `c4de11e` (fca2317 + c4de11e) · UI รอ frontend | @gb-frontend (+@gb-backend #38) | ⏳ |
 | 6.9 | Playwright checkpoint + `v1.1.0` | @gb-qa | ⏳ |
 
+**เจ้าของงานตัดสิน 24 พ.ย.:** ทำครบทั้ง 87 หน้า hi-fi รวมฟีเจอร์ใหม่ → แผนอยู่ที่ `docs/phase7-full-hifi-plan.md` (ระยะ 1 = v1.1.0 reskin หน้าที่มีอยู่ · ระยะ 2 = v1.2 wave A/B/C)
+
 **QA ล่าสุด (รับจาก planner · 4 พ.ย. 2026)** — ทุกใบผ่าน static + runtime จริง:
 - ใบ 21 (R3): my-payments 14/14
 - ใบ 23 (6.3): pay-flow 3/3 + my-balance (จาก full Playwright 62/62 ของ 6.5b)
