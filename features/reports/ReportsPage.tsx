@@ -5,7 +5,6 @@ import { Card } from '@astryxdesign/core/Card';
 import { Grid, GridSpan } from '@astryxdesign/core/Grid';
 import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
-import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
 import { requireUser } from '@/lib/supabase/auth';
@@ -17,10 +16,11 @@ import { baht } from '@/domain/sessions/close-view';
 import { actionError } from '@/lib/i18n/error-text';
 import { StatePanel } from '@/components/ui/StatePanel';
 import { SimpleTable } from '@/components/ui/SimpleTable';
-import { financeReport, type FinanceSessionRow } from '@/server/actions/finance-report';
+import { financeReport } from '@/server/actions/finance-report';
 import { ExportCsvButton } from './ExportCsvButton';
 import { FinanceEntries } from './FinanceEntries';
 import { ReportRange } from './ReportRange';
+import { SessionBars } from './SessionBars';
 
 function Row({ label, amount }: { label: string; amount: string }) {
   return <HStack role="group" aria-label={label} justify="between" gap={3} wrap="wrap"><Text>{label}</Text><Text hasTabularNumbers weight="semibold">{baht(amount)}</Text></HStack>;
@@ -34,32 +34,6 @@ function Metric({ title, amount, tone }: { title: string; amount: string; tone?:
         <Text size="xl" weight="semibold" hasTabularNumbers className="break-words">{baht(amount)}</Text>
       </VStack>
     </Card>
-  );
-}
-
-/** แปลง string เงินเป็นตัวเลขไว้ "วัดความยาวแท่ง" เท่านั้น (layout) — ไม่ใช่คำนวณเงินใหม่
- *  ตัวเลขที่แสดงเป็น text ยัง baht(amount) ของ server string เดิมเสมอ ไม่แตะเลขที่ parse มา */
-function barScale(amount: string): number {
-  const n = Number.parseFloat(amount);
-  return Number.isFinite(n) && n > 0 ? n : 0;
-}
-
-/** hi-fi HG38 "รายรับ vs ต้นทุนต่อนัด" — 2 แท่งต่อนัด (รายรับ/ต้นทุนรวม) scale ร่วมกันทั้งชุด
- *  [WO-6.8 #38, planner อนุมัติ] ใช้ sessions[] จาก financeReport() (#38b, 7b409ff) ตรงๆ */
-function SessionBars({ sessions }: { sessions: readonly FinanceSessionRow[] }) {
-  const max = Math.max(1, ...sessions.flatMap((s) => [barScale(s.charged), barScale(s.totalCost)]));
-  return (
-    <VStack gap={4}>
-      {sessions.map((s) => (
-        <VStack key={s.sessionId} gap={1}>
-          <Text weight="semibold" size="sm">{s.title}</Text>
-          <ProgressBar value={barScale(s.charged)} max={max} label={`${s.title} รายรับ`} isLabelHidden
-            hasValueLabel formatValueLabel={() => `รายรับ ${baht(s.charged)}`} variant="accent" />
-          <ProgressBar value={barScale(s.totalCost)} max={max} label={`${s.title} ต้นทุนรวม`} isLabelHidden
-            hasValueLabel formatValueLabel={() => `ต้นทุนรวม ${baht(s.totalCost)}`} variant="neutral" />
-        </VStack>
-      ))}
-    </VStack>
   );
 }
 
@@ -107,11 +81,7 @@ export async function ReportsPage({ params, searchParams }: {
     <Grid columns={3} gap={4}>
       <GridSpan columns={2}>
         <VStack gap={4}>
-          {data.sessions.length > 0 ? <Card padding={4}><VStack gap={3}>
-            <Heading level={2}>รายรับ vs ต้นทุนต่อนัด</Heading>
-            <Text type="supporting" size="sm">ต้นทุนรวม = ค่าสนาม + ค่าลูก (นัดที่ไม่ใช่โมเดลค่าสนาม+ค่าลูกจะไม่มีค่าแยก แต่ยังมีต้นทุนรวม)</Text>
-            <SessionBars sessions={data.sessions} />
-          </VStack></Card> : null}
+          {data.sessions.length > 0 ? <SessionBars sessions={data.sessions} /> : null}
 
           {data.sessions.length > 0 ? <Card padding={4}><VStack gap={3}>
             <Heading level={2}>ตารางต่อนัด</Heading>
@@ -174,6 +144,7 @@ export async function ReportsPage({ params, searchParams }: {
       <Row label="ชำระด้วยเครดิต (ไม่ใช่เงินสดเข้า)" amount={data.creditAllocated} />
       <Row label="ต้องคืนผู้เล่น" amount={report.credit.replace(/^-/, '')} />
       <Row label="ต้นทุนจริงของช่วงนี้" amount={data.actualCost} />
+      <Row label="เงินสดสุทธิ" amount={report.netCash} />
     </VStack></Card>
 
     <Button variant="ghost" label="ดูยอดค้างจ่ายรายคน" href={`/gangs/${gangId}/payments/outstanding`} />
