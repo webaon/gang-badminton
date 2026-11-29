@@ -7,6 +7,7 @@ import { actionError } from '@/lib/i18n/error-text';
 import { StatePanel } from '@/components/ui/StatePanel';
 import { listGangCredits } from '@/server/actions/credit';
 import { CreditWallet } from './CreditWallet';
+import { MyCreditPage } from '../MyCreditPage';
 
 export async function CreditWalletPage({ params }: { params: Promise<{ gangId: string }> }) {
   const { gangId } = await params;
@@ -18,7 +19,12 @@ export async function CreditWalletPage({ params }: { params: Promise<{ gangId: s
     .eq('gang_id', gangId).eq('user_id', user.id).is('deleted_at', null).maybeSingle();
   if (error) throw error;
   const ctx = { role: (membership?.role as GangRole | undefined) ?? null };
-  if (!can(ctx, 'credit.read.other')) redirect(`/gangs/${gangId}/sessions`);
+  // สมาชิกธรรมดา (credit.read.self แต่ไม่มี credit.read.other) เห็นเครดิตของตัวเอง
+  // (hi-fi HM57) ไม่ใช่ redirect ออกไปเหมือนเดิม — ส่วนแอดมินยังเห็นเครื่องมือจัดการเต็มรูปแบบ
+  if (!can(ctx, 'credit.read.other')) {
+    if (!can(ctx, 'credit.read.self')) redirect(`/gangs/${gangId}/sessions`);
+    return <MyCreditPage gangId={gangId} />;
+  }
   const result = await listGangCredits(gangId);
   if (!result.success) return <StatePanel fullPage={false} tone="error" title="โหลดกระเป๋าเครดิตไม่ได้"
     description={actionError(result.error)} actions={[
