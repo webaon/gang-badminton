@@ -17,6 +17,31 @@ import type { RankingRow } from '@/features/stats/RankingPanel';
  *    query เดิมไม่เปลี่ยนเลยจาก WO-3.C แค่ย้ายมาไว้ loader (ตามแบบ WO-6.6a members/settings-loader)
  *    เพื่อให้ gate อยู่ในสโคปที่ tests/security/permission-context-coverage.test.ts ตรวจเจอ
  */
+/** [WO-6.8 #39a follow-up, planner review on a6acd1d] PostgREST caps an unbounded
+ *  `.select()` at 1000 rows by default — a single-shot query silently truncates a
+ *  gang past that size instead of failing loud, and a rollup row that happened to
+ *  sit past row 1000 would read as "no stats yet" (0) even though it exists. Page
+ *  through with a keyset cursor (not offset — offset reshuffles under concurrent
+ *  writes) at ≤500 rows/page until a short page ends it. */
+const PAGE_SIZE = 500;
+
+async function fetchAllKeyset<T>(
+  fetchPage: (cursor: string | null) => Promise<{ data: T[] | null; error: unknown }>,
+  cursorOf: (row: T) => string,
+): Promise<T[]> {
+  const all: T[] = [];
+  let cursor: string | null = null;
+  for (;;) {
+    const { data, error } = await fetchPage(cursor);
+    if (error) throw error;
+    const batch = data ?? [];
+    all.push(...batch);
+    if (batch.length < PAGE_SIZE) break;
+    cursor = cursorOf(batch[batch.length - 1]);
+  }
+  return all;
+}
+
 export async function loadGangStats(gangId: string) {
   const user = await requireUser(`/gangs/${gangId}/stats`);
   const supabase = await supabaseServer();
@@ -44,18 +69,11 @@ export async function loadGangStats(gangId: string) {
   const features = (gang.features ?? {}) as Partial<GangFeatures>;
 
   // 🔴 ปิด features.statistics = เข้าไม่ได้จริง ไม่ใช่แค่ซ่อนลิงก์ (CLAUDE.md §3)
+  //    redirect() ก็ throw จริง ⇒ ไม่มี query member_statistics/gang_members (active list)
+  //    ไหนๆเลยเมื่อฟีเจอร์ปิด — ยืนยันซ้ำด้วย regression test ด้านล่าง
   if (!can({ role, features }, 'statistics.view')) {
     redirect(`/gangs/${gangId}/sessions`);
   }
-
-  const { data: stats, error: statsError } = await supabase
-    .from('member_statistics')
-    .select(
-      'gang_member_id, attended_count, games_count, shuttles_used, total_paid, attendance_rate, computed_at, gang_members!inner(user_id, profiles!gang_members_user_id_fkey!inner(display_name), gang_skill_levels(label))',
-    )
-    .eq('gang_id', gangId)
-    .order('attended_count', { ascending: false });
-  if (statsError) throw statsError;
 
   type Row = {
     gang_member_id: string;
@@ -68,12 +86,29 @@ export async function loadGangStats(gangId: string) {
     gang_members: { user_id: string; profiles: { display_name: string }; gang_skill_levels: { label: string } | null };
   };
 
-  const dbRows = (stats ?? []) as unknown as Row[];
+  const dbRows = await fetchAllKeyset<Row>(
+    async (cursor) => {
+      let q = supabase
+        .from('member_statistics')
+        .select(
+          'gang_member_id, attended_count, games_count, shuttles_used, total_paid, attendance_rate, computed_at, gang_members!inner(user_id, profiles!gang_members_user_id_fkey!inner(display_name), gang_skill_levels(label))',
+        )
+        .eq('gang_id', gangId)
+        .order('gang_member_id', { ascending: true })
+        .limit(PAGE_SIZE);
+      if (cursor) q = q.gt('gang_member_id', cursor);
+      const { data, error } = await q;
+      return { data: data as unknown as Row[] | null, error };
+    },
+    (row) => row.gang_member_id,
+  );
+
   const computedAt = dbRows[0]?.computed_at ?? null;
   // 🔴 [bug uncovered by this fix's regression test] `can()` ต้องได้ `features` เสมอเมื่อ action
   //    ถูก FEATURE_GATED (statistics.view.all ก็ gate ด้วย features.statistics เหมือน statistics.view) —
   //    เดิม `can({ role }, ...)` ไม่ส่ง features เลย ⇒ `ctx.features?.statistics !== true` เป็น true
-  //    เสมอ ⇒ canSeeAll เป็น false ตลอดไม่ว่า role ไหน ⇒ owner/admin ไม่เคยเห็นตารางเต็มจริงในโปรดักชัน
+  //    เสมอ ⇒ canSeeAll เป็น false ตลอดไม่ว่า role ไหน ⇒ owner/admin ไม่เคยเห็นตารางเต็มตามโค้ดนี้
+  //    (ยังไม่ยืนยัน deployed SHA จริง — แค่ยืนยันพฤติกรรม `can()` ใน source ด้วย probe ตรงๆ)
   const canSeeAll = can({ role, features }, 'statistics.view.all');
 
   // 🔴 [e565ecf follow-up, planner] ก่อนหน้านี้ตารางมีแต่แถวที่ rollup คำนวณแล้ว ⇒ ก๊วนใหม่ที่ยัง
@@ -86,19 +121,29 @@ export async function loadGangStats(gangId: string) {
   //    gang_members แบบไม่กรอง จะหลุดชื่อสมาชิกคนอื่นไปอยู่ใน props ของ client component (แม้ UI
   //    จะไม่โชว์ก็ตาม) ⇒ กรอง user_id = self เมื่อ !canSeeAll เอง ไม่รอ RLS ของ gang_members
   //    (ต่าง policy จาก member_statistics 0031 — gang_members ปกติสมาชิกเห็นกันทั้งก๊วนได้)
-  let membersQuery = supabase
-    .from('gang_members')
-    .select('id, user_id, profiles!gang_members_user_id_fkey!inner(display_name), gang_skill_levels(label)')
-    .eq('gang_id', gangId)
-    .is('deleted_at', null);
-  if (!canSeeAll) membersQuery = membersQuery.eq('user_id', user.id);
-  const { data: activeMembers, error: membersError } = await membersQuery;
-  if (membersError) throw membersError;
-
+  //    กรอง self ก่อนดึง (ใน query เลย ไม่ใช่กรองทีหลัง) ⇒ สมาชิกทั่วไปไม่เคยได้แถวคนอื่นแม้แต่หน้าแรก
   type MemberRow = { id: string; user_id: string; profiles: { display_name: string }; gang_skill_levels: { label: string } | null };
+
+  const activeMembers = await fetchAllKeyset<MemberRow>(
+    async (cursor) => {
+      let q = supabase
+        .from('gang_members')
+        .select('id, user_id, profiles!gang_members_user_id_fkey!inner(display_name), gang_skill_levels(label)')
+        .eq('gang_id', gangId)
+        .is('deleted_at', null)
+        .order('id', { ascending: true })
+        .limit(PAGE_SIZE);
+      if (!canSeeAll) q = q.eq('user_id', user.id);
+      if (cursor) q = q.gt('id', cursor);
+      const { data, error } = await q;
+      return { data: data as unknown as MemberRow[] | null, error };
+    },
+    (row) => row.id,
+  );
+
   const statsByMemberId = new Map(dbRows.map((r) => [r.gang_member_id, r]));
 
-  const rows: RankingRow[] = ((activeMembers ?? []) as unknown as MemberRow[]).map((m) => {
+  const rows: RankingRow[] = activeMembers.map((m) => {
     const stat = statsByMemberId.get(m.id);
     return {
       id: m.id,
