@@ -97,7 +97,15 @@ test.describe('จ่ายเงินฝั่งสมาชิก (หน้
     // แอดมิน (เจ้าของก๊วน) ยืนยัน → หน้าจ่ายขึ้นยืนยันแล้ว ไม่มีปุ่มส่งสลิป
     await page.goto(`/gangs/${gangId}/payments`);
     await expect(page.getByRole('heading', { name: 'คิวตรวจสลิป', exact: true })).toBeVisible();
-    await page.getByRole('link', { name: 'เปิดตรวจสลิป', exact: true }).first().click();
+    const slipLink = page.locator('.astryx-card')
+      .filter({ has: page.getByText(`นัด / รายการ: ${title}`, { exact: true }) })
+      .getByRole('link', { name: 'เปิดตรวจสลิป', exact: true });
+    const detailPath = await slipLink.getAttribute('href');
+    if (!detailPath || !new RegExp(`^/gangs/${gangId}/payments/[0-9a-f-]{36}$`, 'i').test(detailPath)) {
+      throw new Error(`Expected a payment detail link for ${title}`);
+    }
+    await slipLink.click();
+    await page.waitForURL(url => url.pathname === detailPath);
     await page.getByLabel('ยอดที่โอนจริง (บาท)').fill('150.00');
     await page.getByRole('button', { name: 'ตรวจทานยอดที่โอนจริง' }).click();
     await page.getByRole('button', { name: 'ยืนยันขั้นตอนนี้' }).click();
