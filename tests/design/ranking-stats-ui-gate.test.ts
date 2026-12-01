@@ -23,7 +23,9 @@ describe('WO-6.8 #39a ranking page (hi-fi H39a) boundaries', () => {
   });
   it('the loader is the only place with can()/RLS-scoped queries — same WO-3.C query, no new table', () => {
     expect(loader).toContain("can({ role, features }, 'statistics.view')");
-    expect(loader).toContain("can({ role }, 'statistics.view.all')");
+    // [HF-2 follow-up] features must be passed here too — statistics.view.all is FEATURE_GATED
+    // on features.statistics same as statistics.view; omitting it made canSeeAll always false.
+    expect(loader).toContain("can({ role, features }, 'statistics.view.all')");
     expect(loader).toContain("from('member_statistics')");
   });
   it('never fabricates the dropped "จ่ายตรงเวลา" metric as a real tab, nor builds the unbuilt Elo segment', () => {
