@@ -64,7 +64,7 @@ Acceptance does not authorize production/test edits, migration reservation/appli
 
 ### 4A. Correct leave attribution and define a returned-balance snapshot
 
-New corrective migration: proposed `supabase/migrations/20260818000054_credit_leave_serialization.sql`; number must be rechecked/reserved by planner before implementation. Never edit an applied migration or remove a history entry.
+New corrective migration: number placeholder in this plan is STALE — `20260818000054` is now taken by an unrelated, already-applied migration (`20260818000054_set_my_skill_level.sql`, commit `de84ee7`, DB test `eff5005`, gap-6.7 self-service skill level, no relation to credit/leave). The next free number must be freshly rechecked against the actual migration directory at implementation time, not assumed to be 0055 or any other specific value from this review — this plan reserves NO number and the planner has not authorized implementation. Filename at implementation time: `supabase/migrations/<next-free-number>_credit_leave_serialization.sql`. Never edit an applied migration or remove a history entry.
 
 Inside the copied 0049 leave body, after its existing cancellation loop and before soft-delete:
 
@@ -284,3 +284,13 @@ These additions resolve specification detail only where anchored above. Live FK/
 ## Current result
 
 Source review and plan only. No migration/test/production files changed; no runtime or secret inspection was performed. Runtime verification, causal reproduction, implementation, build, migration apply, push and cloud clearance remain NOT RUN / NOT AUTHORIZED.
+
+## Recovery-handoff addendum (30 Nov 2026, after a failed delivery/429)
+
+Re-opened only for this planner-directed recovery handoff; no new source/runtime inspection beyond the single correction below, and nothing from the prior review was re-sent as new work.
+
+- Fixed section 4A's stale migration-number placeholder: `20260818000054` is now a committed, unrelated, already-applied migration (`set_my_skill_level`, `de84ee7`/`eff5005`, gap 6.7) with no overlap with credit/leave. The plan no longer names a specific number; the next free one must be checked fresh at implementation time. No new number is reserved here.
+- G1–G5 (section 9/10) re-checked against the QA static review (`C:/Users/peepe/.hermes/profiles/gb-qa/cache/scratch/cards17-19-static-review.md`): all five remain correctly labeled OPEN pre-runtime specification/proof gates, not executed proof — section 10's own language throughout ("proposed future procedure", "requirements, not observed behavior", "does not claim...") already keeps evidence (exact migration/test line citations, git rev-parse/diff results) separated from hypothesis (race/serialization claims pending reproduction). No overclaim found; no edit needed beyond the migration-number fix above.
+- Artifact: this file, `docs/plans/cards17-19-owner-review-remediation.md` (section 4A for the fix, section 9/10 for G1–G5). No other docs file touched.
+- Next gate (unchanged from section 8, step 2): credential-incident HOLD must clear and QA must grant a fresh, safe, isolated runtime lane with current-tip provenance before any RED-experiment execution (section 6) or implementation begins. No migration/test/production edit, DB/test/build run, Card 20 runtime start or cloud contact happened in this recovery pass.
+
