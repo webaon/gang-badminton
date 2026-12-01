@@ -339,6 +339,12 @@ npm run test:e2e  # Playwright smoke (ต้อง build ด้วย NEXT_PUBLI
 - ⏸ **V1–V6: ยังไม่รัน** รอ authorize แยกต่อหน่วย
 - ✅ **V1 private-writer ACL canary: DONE** — real private root `C:/Users/peepe/gb-test-env-private/gb-env-proof-01` สร้างด้วย restricted DACL (SYSTEM + user เท่านั้น · 2 rules · protected=True) · เขียน canary ที่ไม่ใช่ความลับ 2 ไฟล์ (`canary-main.json`, `canary-manifest.json`) · 4 เทสต์ PASS (เขียนปกติ / ALREADY_EXISTS / WRITER_DENIED / RUNTIME_NOT_AUTHORIZED) · ไม่มี credential จริง · ไม่แตะ shared-local/card20 · source bug 2 รอบ (identifier mismatch + wrong-ACL-target/StrictMode) แก้แล้ว
 - ⏸ **V2 (real credential generation): ยังไม่รัน** รอ authorize แยก
+- **คำตอบเจ้าของงาน (1 ธ.ค. 2026) — จาก `projects/DECISIONS_PENDING.md`:**
+  - **D1** คง HB08 `225a971` เมื่อ QA สถานะ/ยกเลิก/scope ผ่าน
+  - **D2** HA01 คงไอคอนเดิม และระบุ known deviation ใน release notes v1.1.0
+  - **D3/4** พัก Card20 / Plan B / Task04 จนออกเวอร์ชัน — **ห้ามใช้ shared DB แทน Cards17–19**
+  - **D5–7 อนุมัติแบบมีเงื่อนไข (ยังไม่ได้ทำ):** QA+CI ผ่าน commit เดียวกัน → ตรวจ dry-run additive/compatible → cloud push + parity → PR merge/deploy → smoke → tag deployed SHA · หยุดถ้า fail และถามก่อนทำสิ่งที่ย้อนไม่ได้
+  - คิว 6.6b → 6.7 → 6.8 → 6.9 ตามเดิม
 - **เจ้าของตัดสิน (12 พ.ย. 2026):** พัก Task04 (test-env V2) จนกว่า v1.1.0 จะออก เพื่อประหยัดโควตา → ใบ 17–19 และ cloud push 0047→0053 ยัง HOLD ต่อ · integrations หยุดที่ P2 RED r3 (pause note `tools/test-env/docs/V2-PAUSE-2026-11-12.md`)
 - ⏸ card20 / shared-local resources **ไม่ถูกแตะ** (ยืนยัน 2 ทาง)
 - 🔴 shared-local credential incident ยัง **OPEN**
