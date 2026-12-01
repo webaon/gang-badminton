@@ -25,7 +25,8 @@ vi.mock('@/server/actions/sessions', () => ({ createSession: h.create, updateSes
 vi.mock('@/server/sessions/edit-loader', () => ({ loadSessionEdit: h.load }));
 vi.mock('@astryxdesign/core/Button', () => ({ Button: 'mock-button' }));
 vi.mock('@astryxdesign/core/TextInput', () => ({ TextInput: 'mock-input' }));
-vi.mock('@astryxdesign/core/DateTimeInput', () => ({ DateTimeInput: 'mock-datetime' }));
+vi.mock('@/features/sessions/SessionWallClock', async (original) => ({ ...await original<typeof import('@/features/sessions/SessionWallClock')>(), SessionWallClock: 'mock-datetime' }));
+vi.mock('@astryxdesign/core/DateInput', () => ({ DateInput: 'mock-date' }));
 vi.mock('@astryxdesign/core/Switch', () => ({ Switch: 'mock-switch' }));
 vi.mock('@astryxdesign/core/FormLayout', () => ({ FormLayout: 'mock-layout' }));
 vi.mock('@astryxdesign/core/Banner', () => ({ Banner: 'mock-banner' }));
@@ -53,6 +54,10 @@ function create(canOpen?: boolean) {
   h.cursor = 0;
   return CreateSessionForm({ ...{ gangId: 'g1', timezone: 'Asia/Bangkok', canOpen } });
 }
+function fillValidCreateTimes() {
+  control(create(), 'เริ่ม (Asia/Bangkok)').onChange!('2027-01-31T23:40');
+  control(create(), 'จบ (Asia/Bangkok)').onChange!('2027-02-01T00:20');
+}
 const source = (file: string) => readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
 beforeEach(() => {
   h.slots = []; h.cursor = 0; vi.clearAllMocks();
@@ -74,14 +79,14 @@ describe('session editor UI (pure/mocked)', () => {
     await expect(EditSessionPage({ gangId: 'g1', sessionId: 's1' })).rejects.toBe(failure);
     expect(h.update).not.toHaveBeenCalled();
   });
-  it('sends changed edit fields and wallclock strings only, including cleared dates', async () => {
+  it('sends changed edit fields and wallclock strings only, and rejects cleared dates', async () => {
     for (const [label, value] of [['ชื่อนัด', 'แก้แล้ว'], ['สนาม', 'สนาม B'], ['จำนวนคอร์ท', '5'], ['รับสูงสุด (คน)', '20'], ['เริ่ม (Asia/Bangkok)', '2026-12-05T19:00'], ['จบ (Asia/Bangkok)', '2026-12-05T22:00']] as const) control(await edit(), label).onChange!(value);
     control(await edit(), 'ให้ guest ลงชื่อได้').onChange!(true);
     await submit(await edit());
     expect(h.update).toHaveBeenCalledExactlyOnceWith('s1', { title: 'แก้แล้ว', venue: 'สนาม B', courtCount: 5, maxPlayers: 20, startsAtLocal: '2026-12-05T19:00', endsAtLocal: '2026-12-05T22:00', allowGuests: true });
-    control(await edit(), 'เริ่ม (Asia/Bangkok)').onChange!(undefined);
+    control(await edit(), 'เริ่ม (Asia/Bangkok)').onChange!('');
     await submit(await edit());
-    expect(h.update.mock.calls[1][1].startsAtLocal).toBe('');
+    expect(h.update).toHaveBeenCalledTimes(1);
   });
   it('keeps all owned UI free of unsupported mutations, money arithmetic and raw layout', () => {
     for (const file of ['CreateSessionForm', 'EditSessionForm', 'EditSessionPage']) {
@@ -180,7 +185,17 @@ describe('session editor UI (pure/mocked)', () => {
     expect(ui).toContain('[&_input]:min-h-11');
     expect(ui).toContain('[&_button]:min-h-11');
   });
+  it.each(['2027-02-01T', '2027-02-01T99:99', 'T23:40'])('rejects incomplete create/edit draft %s without mutation', async (draft) => {
+    for (const label of ['เริ่ม (Asia/Bangkok)', 'จบ (Asia/Bangkok)']) control(create(), label).onChange!(draft);
+    expect(control(create(), 'สร้างนัด (ยังไม่เปิดรับ)').isDisabled).toBe(true);
+    await submit(create()); expect(h.create).not.toHaveBeenCalled();
+    h.slots = [];
+    control(await edit(), 'จบ (Asia/Bangkok)').onChange!(draft);
+    expect(control(await edit(), 'บันทึกการแก้ไข').isDisabled).toBe(true);
+    await submit(await edit()); expect(h.update).not.toHaveBeenCalled();
+  });
   it('blocks repeated creates synchronously, including a stale handler after success', async () => {
+    fillValidCreateTimes();
     let finish!: (value: unknown) => void;
     h.create.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     const tree = create(true);
@@ -193,6 +208,7 @@ describe('session editor UI (pure/mocked)', () => {
     expect(h.create).toHaveBeenCalledTimes(1);
   });
   it('locks an uncertain transport result and points to the sessions list without clearing edits', async () => {
+    fillValidCreateTimes();
     h.create.mockRejectedValueOnce(new Error('private transport detail'));
     control(create(), 'ชื่อนัด').onChange!('เก็บชื่อไว้');
     const tree = create();
@@ -206,6 +222,7 @@ describe('session editor UI (pure/mocked)', () => {
     expect(h.create).toHaveBeenCalledTimes(1);
   });
   it('retains validation errors and allows a corrected create, with open denied by default', async () => {
+    fillValidCreateTimes();
     h.create.mockResolvedValueOnce({ success: false, error: { code: 'VALIDATION_ERROR', message: 'เวลาจบต้องหลังเวลาเริ่ม' } });
     control(create(), 'ชื่อนัด').onChange!('เดิม');
     await submit(create());
@@ -216,6 +233,7 @@ describe('session editor UI (pure/mocked)', () => {
     expect(nodes(create()).some((n) => n.props.label === 'เปิดรับสมัคร')).toBe(false);
   });
   it('retries only opening the retained draft after a returned open failure', async () => {
+    fillValidCreateTimes();
     h.transition.mockResolvedValueOnce({ success: false, error: { code: 'FORBIDDEN', message: 'private' } });
     await submit(create(true));
     await control(create(true), 'เปิดรับสมัคร').onClick!();
@@ -225,6 +243,7 @@ describe('session editor UI (pure/mocked)', () => {
     expect(h.transition.mock.calls).toEqual([['s1', 'open'], ['s1', 'open']]);
   });
   it('locks uncertain opening and deduplicates rapid opening before rerender', async () => {
+    fillValidCreateTimes();
     let reject!: (reason: Error) => void;
     h.transition.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
     await submit(create(true));
@@ -240,6 +259,7 @@ describe('session editor UI (pure/mocked)', () => {
     expect(h.create).toHaveBeenCalledTimes(1);
   });
   it('retains the created draft and opens only through an explicit second action', async () => {
+    fillValidCreateTimes();
     control(create(true), 'ชื่อนัด').onChange!('นัดเย็น');
     await submit(create(true));
     expect(h.create).toHaveBeenCalledTimes(1);

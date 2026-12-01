@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
-import { DateTimeInput, type ISODateTimeString } from '@astryxdesign/core/DateTimeInput';
+import { completeWallClock, SessionWallClock } from './SessionWallClock';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
@@ -39,9 +39,12 @@ export function CreateSessionForm({ gangId, timezone, canOpen = false }: { gangI
   const stopped = useRef(false);
   const openedRef = useRef(false);
 
+  const timesComplete = completeWallClock(startsAtLocal) && completeWallClock(endsAtLocal);
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (busy.current || createdId.current || stopped.current) return;
+    if (!timesComplete) return;
     busy.current = true;
     setPending(true);
     setError(null);
@@ -114,8 +117,8 @@ export function CreateSessionForm({ gangId, timezone, canOpen = false }: { gangI
         <TextInput label="ชื่อนัด" value={title} onChange={setTitle} isRequired isDisabled={disabled} width="100%" />
         <TextInput label="สนาม" value={venue} onChange={setVenue} isOptional isDisabled={disabled} width="100%" />
         <VStack gap={3} className="min-w-0">
-          <DateTimeInput label={`เริ่ม (${timezone})`} timeLabel="เวลาเริ่ม" value={(startsAtLocal || undefined) as ISODateTimeString | undefined} onChange={(value) => setStartsAtLocal(value ?? '')} hourFormat="24h" placeholder="เลือกวันที่เริ่ม" timePlaceholder="เวลาเริ่ม" isRequired isDisabled={disabled} width="100%" className="min-w-0 [&>*]:min-w-0" />
-          <DateTimeInput label={`จบ (${timezone})`} timeLabel="เวลาจบ" value={(endsAtLocal || undefined) as ISODateTimeString | undefined} onChange={(value) => setEndsAtLocal(value ?? '')} hourFormat="24h" placeholder="เลือกวันที่จบ" timePlaceholder="เวลาจบ" isRequired isDisabled={disabled} width="100%" className="min-w-0 [&>*]:min-w-0" />
+          <SessionWallClock label={`เริ่ม (${timezone})`} timeLabel="เวลาเริ่ม" value={startsAtLocal} onChange={setStartsAtLocal} isDisabled={disabled} />
+          <SessionWallClock label={`จบ (${timezone})`} timeLabel="เวลาจบ" value={endsAtLocal} onChange={setEndsAtLocal} isDisabled={disabled} />
         </VStack>
         <VStack gap={3} className="grid min-w-0 grid-cols-1 sm:grid-cols-2">
           <TextInput label="จำนวนคอร์ท" value={courtCount} onChange={setCourtCount} isDisabled={disabled} width="100%" className="min-w-0" />
@@ -123,7 +126,7 @@ export function CreateSessionForm({ gangId, timezone, canOpen = false }: { gangI
         </VStack>
         <Switch label="ให้ guest ลงชื่อได้" value={allowGuests} onChange={setAllowGuests} isDisabled={disabled} className="min-w-0 [&_label]:min-h-11 [&_input]:min-w-11" />
         {error ? <Banner status="error" title={error} /> : null}
-        <Button type="submit" variant="primary" label="สร้างนัด (ยังไม่เปิดรับ)" isLoading={pending} isDisabled={disabled} />
+        <Button type="submit" variant="primary" label="สร้างนัด (ยังไม่เปิดรับ)" isLoading={pending} isDisabled={disabled || !timesComplete} />
         {uncertain ? <Button href={`/gangs/${gangId}/sessions`} variant="secondary" label="ตรวจรายการนัด" /> : null}
       </VStack>
     </form>
