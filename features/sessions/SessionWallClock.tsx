@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+import { parseDateInput } from '@astryxdesign/core/utils';
 import type { ISODateString } from '@astryxdesign/core/Calendar';
 import { DateInput } from '@astryxdesign/core/DateInput';
 import { TextInput } from '@astryxdesign/core/TextInput';
@@ -16,11 +18,20 @@ export function SessionWallClock({ label, timeLabel, value, onChange, isDisabled
   const separator = value.indexOf('T');
   const date = separator < 0 ? '' : value.slice(0, separator);
   const time = separator < 0 ? '' : value.slice(separator + 1);
+  const [invalidDate, setInvalidDate] = useState<string | null>(null);
+  const missingTime = date !== '' && time === '';
   const invalid = time !== '' && !timePattern.test(time);
   return (
     <VStack gap={2} className="grid min-w-0 grid-cols-1 sm:grid-cols-2">
-      <DateInput label={label} value={(date || undefined) as ISODateString | undefined} onChange={(day) => onChange(`${day ?? ''}T${time}`)} isRequired isDisabled={isDisabled} width="100%" />
-      <TextInput label={timeLabel} placeholder="HH:mm" value={time.replace(/^(\d\d:\d\d):00$/, '$1')} onChange={(raw) => onChange(`${date}T${raw}`)} isDisabled={isDisabled} width="100%" status={invalid ? { type: 'error', message: 'กรอกเวลาแบบ 24 ชั่วโมง เช่น 18:30' } : undefined} />
+      <DateInput label={label} value={(date || undefined) as ISODateString | undefined} onChangeCapture={(event) => {
+        const input = event.target;
+        if (input instanceof HTMLInputElement) {
+          const raw = input.value;
+          setInvalidDate(parseDateInput(raw) ? null : raw);
+          if (!parseDateInput(raw)) onChange(`T${time}`);
+        }
+      }} onChange={(day) => { if (day) setInvalidDate(null); onChange(`${day ?? ''}T${time}`); }} status={invalidDate !== null ? { type: 'error', message: invalidDate ? `วันที่ไม่ถูกต้อง: ${invalidDate}` : 'กรุณาเลือกวันที่' } : undefined} isRequired isDisabled={isDisabled} width="100%" />
+      <TextInput label={timeLabel} placeholder="HH:mm" value={time.replace(/^(\d\d:\d\d):00$/, '$1')} onChange={(raw) => onChange(`${date}T${raw}`)} isDisabled={isDisabled} width="100%" status={missingTime ? { type: 'error', message: 'กรุณากรอกเวลา' } : invalid ? { type: 'error', message: 'กรอกเวลาแบบ 24 ชั่วโมง เช่น 18:30' } : undefined} />
     </VStack>
   );
 }
