@@ -9,5 +9,6 @@
     { "path": "/api/cron/session-generate", "schedule": "30 18 * * *" },
     { "path": "/api/cron/reminders", "schedule": "5 19 * * *" },
     { "path": "/api/cron/rollup", "schedule": "0 19 * * *" }
-  ]
+  ],
+  "git": { "deploymentEnabled": { "qa/*": false } }
 }
