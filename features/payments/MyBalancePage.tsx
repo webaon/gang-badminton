@@ -10,6 +10,7 @@ import { baht, isZeroAmount } from '@/domain/sessions/close-view';
 import { requireUser } from '@/lib/supabase/auth';
 import { errorText } from '@/lib/i18n/error-text';
 import { myBalance } from '@/server/actions/payments';
+import { HF29Itemization } from './HF29Itemization';
 import { getMyCredit } from '@/server/actions/credit';
 
 /** H29: server actions enforce identity; never accept a target user id from the URL. */
@@ -26,6 +27,7 @@ export async function MyBalancePage({ params }: { params: Promise<{ gangId: stri
   const { items, totals } = result.data;
   return <VStack as="section" gap={4} className="mx-auto w-full max-w-2xl p-4">
     <Heading level={1}>ยอดของฉัน</Heading>
+    <HF29Itemization items={items} gangId={gangId} />
     <Card padding={4}>
       <VStack gap={2}>
         <Text type="supporting">ยอดค้างทั้งหมด</Text>

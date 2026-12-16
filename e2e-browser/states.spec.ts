@@ -129,9 +129,10 @@ test.describe('ข้อความ error ภาษาไทยผ่าน err
 
   test('สมัครด้วยรหัสผ่านสั้นเกิน (Supabase ตอบอังกฤษ) → ข้อความไทยตายตัว ไม่เห็นอังกฤษ', async ({ page }) => {
     await page.goto('/sign-up');
-    await page.getByLabel('ชื่อที่ใช้แสดง').fill('ทดสอบ');
     await page.getByLabel('อีเมล').fill(`e2e-short-${Date.now()}@example.com`);
     await page.getByLabel('รหัสผ่าน').fill('abc');
+    await page.getByRole('button', { name: 'ถัดไป' }).click();
+    await page.getByLabel('ชื่อที่ใช้แสดง').fill('ทดสอบ');
     await page.getByRole('button', { name: 'สมัครสมาชิก' }).click();
 
     await expect(page.getByText('ข้อมูลไม่ถูกต้อง กรุณาตรวจอีกครั้ง')).toBeVisible();

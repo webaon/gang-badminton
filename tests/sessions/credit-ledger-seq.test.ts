@@ -9,6 +9,7 @@
  *   5. ผู้อ่าน (getMyCredit) เรียงด้วย seq แม้ created_at สลับลำดับ
  */
 import { describe, it, expect, afterAll } from 'vitest';
+import type { Pool, PoolClient } from 'pg';
 import { pool, runConcurrently } from '../helpers/db';
 import { toSatang } from '@/domain/billing/money';
 
@@ -52,11 +53,16 @@ async function addMember(gangId: string): Promise<{ userId: string; memberId: st
 
 let monthCounter = 0;
 
-async function charge(gangId: string, memberId: string, amount: string): Promise<string> {
+async function charge(
+  gangId: string,
+  memberId: string,
+  amount: string,
+  client: Pool | PoolClient = pool,
+): Promise<string> {
   const month = new Date(Date.UTC(2010, monthCounter++ % 120, 1 + Math.floor(monthCounter / 120))).toISOString().slice(0, 10);
   const {
     rows: [c],
-  } = await pool.query<{ id: string }>(
+  } = await client.query<{ id: string }>(
     `insert into public.session_charges (gang_id, type, gang_member_id, billing_month, amount)
      values ($1, 'monthly_fee', $2, $3::date, $4) returning id`,
     [gangId, memberId, month, amount],
@@ -97,15 +103,74 @@ const lastSeq = async (gangId: string, userId: string) =>
     ).rows[0]?.s ?? '0',
   );
 
-/** seq ต้องเป็น 1..n ไม่ซ้ำไม่ข้าม · last_seq = n · balance_after ตามลำดับ seq เดินต่อกัน = ยอด cache */
-async function expectSeqConsistent(gangId: string, userId: string, note = '') {
-  const { rows } = await pool.query<{ seq: string; amount: string; balance_after: string }>(
-    `select seq::text, amount::text, balance_after::text from public.credit_ledger
+/** [instrument, planner คำใบ้ 30 พ.ย. 2026] กัน (gang,user) ถูก reuse ข้ามรอบ — fixture ใหม่ทุกรอบต้อง
+ *  มี credit_ledger 0 แถวเสมอก่อนเริ่มทำอะไรเลย ถ้าไม่ใช่ 0 แปลว่า fixture ไม่ fresh จริงอย่างที่คิด */
+async function assertFreshFixture(gangId: string, userId: string, round: number): Promise<void> {
+  const n = await lastSeq(gangId, userId);
+  if (n !== 0) {
+    console.error(
+      `[INSTRUMENT round ${round}] 🔴 (gang,user) ไม่ fresh! last_seq=${n} ก่อนทำอะไรเลย gang=${gangId} user=${userId}`,
+    );
+  }
+  expect(n, `round ${round}: fixture ใหม่ต้องมี last_seq=0 ก่อนเริ่ม`).toBe(0);
+}
+
+/** [instrument] log ต่อ job: เวลาเริ่ม/จบ + last_seq ที่อ่านได้ทันทีหลัง job นั้นจบ (อ่านแยกคิวรี — informational
+ *  เท่านั้น ไม่ใช่ตัวตัดสินความถูกต้อง เพราะ job อื่นอาจคอมมิตคาบเกี่ยวตอนที่อ่าน) ใช้ดูลำดับคอมมิตจริงเวลา assert ล้ม */
+type JobLog = { job: number; op: string; startedAt: number; endedAt?: number; seqAfter?: number; error?: string };
+
+function instrumented(
+  job: number,
+  op: string,
+  log: JobLog[],
+  gangId: string,
+  userId: string,
+  fn: (c: PoolClient) => Promise<unknown>,
+): (c: PoolClient) => Promise<unknown> {
+  return async (c: PoolClient) => {
+    const entry: JobLog = { job, op, startedAt: performance.now() };
+    log.push(entry);
+    try {
+      const result = await fn(c);
+      entry.endedAt = performance.now();
+      entry.seqAfter = await lastSeq(gangId, userId);
+      return result;
+    } catch (err) {
+      entry.endedAt = performance.now();
+      entry.error = err instanceof Error ? err.message : String(err);
+      throw err;
+    }
+  };
+}
+
+/** seq ต้องเป็น 1..n ไม่ซ้ำไม่ข้าม · last_seq = n · balance_after ตามลำดับ seq เดินต่อกัน = ยอด cache
+ *  [instrument] ถ้า roundLog ส่งมาและเกิดความไม่ตรง ⇒ dump ทุกอย่างก่อน assert ล้ม (เรียง seq + เรียง created_at
+ *  + job log ตามเวลาจริงที่เริ่ม/จบ) เพื่อดูว่าลำดับคอมมิตจริงกับลำดับที่ควรเป็นต่างกันตรงไหน */
+async function expectSeqConsistent(
+  gangId: string,
+  userId: string,
+  note = '',
+  roundLog?: JobLog[],
+) {
+  const { rows } = await pool.query<{ id: string; seq: string; amount: string; balance_after: string; created_at: string }>(
+    `select id, seq, amount::text, balance_after::text, created_at::text from public.credit_ledger
       where gang_id = $1 and user_id = $2 order by seq`,
     [gangId, userId],
   );
+  const n = rows.length;
+  const gapFound = rows.some((r, i) => Number(r.seq) !== i + 1);
+  const finalLastSeq = await lastSeq(gangId, userId);
+  if (gapFound || finalLastSeq !== n) {
+    const byCreatedAt = [...rows].sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
+    console.error(
+      `[INSTRUMENT ${note}] seq mismatch gang=${gangId} user=${userId} last_seq=${finalLastSeq} rows=${n}\n` +
+        `  เรียงตาม seq: ${JSON.stringify(rows.map((r) => ({ seq: r.seq, id: r.id, created_at: r.created_at })))}\n` +
+        `  เรียงตาม created_at: ${JSON.stringify(byCreatedAt.map((r) => ({ seq: r.seq, id: r.id, created_at: r.created_at })))}\n` +
+        `  job log (เริ่ม/จบ/seqAfter ต่อ job): ${JSON.stringify(roundLog ?? [])}`,
+    );
+  }
   rows.forEach((r, i) => expect(Number(r.seq), `seq ไม่ซ้ำไม่ข้าม ${note}`).toBe(i + 1));
-  expect(await lastSeq(gangId, userId), `last_seq = จำนวนรายการ ${note}`).toBe(rows.length);
+  expect(finalLastSeq, `last_seq = จำนวนรายการ ${note}`).toBe(n);
   let running = 0;
   for (const r of rows) {
     running += toSatang(r.amount);
@@ -172,7 +237,7 @@ describe('WO-B5b-1 N1 — backfill ข้อมูลเดิม', () => {
         [g.gangId],
       );
       const { rows } = await c.query<{ id: string; seq: string }>(
-        `select id, seq::text from public.credit_ledger where gang_id = $1 and user_id = $2 order by seq`,
+        `select id, seq from public.credit_ledger where gang_id = $1 and user_id = $2 order by seq`,
         [g.gangId, m.userId],
       );
       expect(rows.map((r) => r.id)).toEqual(before);
@@ -199,7 +264,7 @@ describe('WO-B5b-1 N1 — ออกเลขใต้ FOR UPDATE', () => {
     await overpay(await verifiedPayment(g.gangId, m.userId, '1.00', g.owner), '5.00', g.owner);
 
     const { rows } = await pool.query<{ seq: string; type: string; balance_after: string }>(
-      `select seq::text, type, balance_after::text from public.credit_ledger where gang_id = $1 and user_id = $2 order by seq`,
+      `select seq, type, balance_after::text from public.credit_ledger where gang_id = $1 and user_id = $2 order by seq`,
       [g.gangId, m.userId],
     );
     expect(rows.map((r) => [r.seq, r.type, r.balance_after])).toEqual([
@@ -227,6 +292,10 @@ describe('WO-B5b-1 N1 — ออกเลขใต้ FOR UPDATE', () => {
     for (let round = 0; round < 20; round++) {
       const g = await newGang();
       const m = await addMember(g.gangId);
+      // [instrument, planner คำใบ้ 30 พ.ย. 2026] พิสูจน์ว่า (gang,user) ของรอบนี้ fresh จริง ไม่ถูก reuse
+      await assertFreshFixture(g.gangId, m.userId, round);
+      const roundLog: JobLog[] = [];
+
       await overpay(await verifiedPayment(g.gangId, m.userId, '1.00', g.owner), '40.00', g.owner);
       const pays = await Promise.all(
         [0, 1, 2].map(async () => {
@@ -239,23 +308,29 @@ describe('WO-B5b-1 N1 — ออกเลขใต้ FOR UPDATE', () => {
       await charge(g.gangId, m.memberId, '25.00');
       await charge(g.gangId, m.memberId, '25.00');
 
-      const jobs: ((c: import('pg').PoolClient) => Promise<unknown>)[] = [
-        ...pays.map((p) => (c: import('pg').PoolClient) =>
-          c.query(`select public.record_overpayment($1, 7.00, 'ชน', $2)`, [p, g.owner]),
+      const jobs: ((c: PoolClient) => Promise<unknown>)[] = [
+        ...pays.map((p, i) =>
+          instrumented(i, 'record_overpayment', roundLog, g.gangId, m.userId, (c: PoolClient) =>
+            c.query(`select public.record_overpayment($1, 7.00, 'ชน', $2)`, [p, g.owner]),
+          ),
         ),
-        ...[0, 1, 2].map(() => (c: import('pg').PoolClient) =>
-          c.query(`select public.apply_credit($1, $2, null, $3)`, [g.gangId, m.userId, g.owner]),
+        ...[0, 1, 2].map((i) =>
+          instrumented(3 + i, 'apply_credit', roundLog, g.gangId, m.userId, (c: PoolClient) =>
+            c.query(`select public.apply_credit($1, $2, null, $3)`, [g.gangId, m.userId, g.owner]),
+          ),
         ),
-        ...[0, 1].map(() => async () => {
-          await charge(g.gangId, m.memberId, '9.00'); // trigger auto-apply
-        }),
+        ...[0, 1].map((i) =>
+          instrumented(6 + i, 'charge(trigger)', roundLog, g.gangId, m.userId, (c: PoolClient) =>
+            charge(g.gangId, m.memberId, '9.00', c),
+          ),
+        ), // trigger auto-apply
       ];
       const results = await runConcurrently(jobs.length, (c, i) => jobs[i](c));
       for (const [i, r] of results.entries()) {
         const reason = r.status === 'rejected' ? String((r.reason as Error).message) : '';
         expect(r.status, `round ${round} job ${i}: ${reason}`).toBe('fulfilled');
       }
-      await expectSeqConsistent(g.gangId, m.userId, `round ${round}`);
+      await expectSeqConsistent(g.gangId, m.userId, `round ${round}`, roundLog);
     }
   }, 120_000);
 });
@@ -308,7 +383,7 @@ describe('WO-B5b-1 N1 — ผู้อ่านเรียงด้วย seq',
 
     // ตรวจ SQL ชุดเดียวกับที่ server/actions/credit.ts ใช้ (select ... order by seq desc) — action เองถูกครอบโดย member-credit-actions.test.ts
     const { rows } = await pool.query<{ seq: string; balance_after: string }>(
-      `select seq::text, balance_after::text from public.credit_ledger
+      `select seq, balance_after::text from public.credit_ledger
         where gang_id = $1 and user_id = $2 order by seq desc limit 50`,
       [g.gangId, m.userId],
     );

@@ -34,8 +34,10 @@ tag ล่าสุด: v1.0.0 (Phase 5 — merge เข้า main ผ่าน
            v0.4.0 (Phase 4 — LINE)
            v0.3.1 (ADR-007) · v0.3.0 (Phase 3) · v0.2.0 (Phase 2.5) · v0.1.0 (MVP-0)
 branch: claude/badminton-group-system-4pfs7o   (ทำงานอยู่บนนี้ — WO ทุกใบ commit ที่นี่)
-        main                                    (merge ถึง PR #14 แล้ว — `b432ddc`)
+        main                                    (merge ถึง PR #17 แล้ว — `2b571db`; PR #16 `ffd8aad` รวม `c1cfb6a` · PR #17 `8b34847` helper เวลา e2e ใช้ Asia/Bangkok) · ⚠️ main มี `39dd2d5` (6.6b checkpoint) ที่ยังไม่ผ่าน QA ติดไปด้วย (เจ้าของรับทราบ) · ยังไม่ tag v1.1.0
 ```
+
+✅ **ขึ้นเว็บทดสอบแล้ว (เจ้าของอนุมัติ 24 พ.ย. 2026)** — เจ้าของยืนยัน Supabase/Vercel ปัจจุบันเป็นเว็บทดสอบ ยังไม่มีผู้ใช้จริง · full.yml 65/65 ผ่าน · production deploy เสร็จ
 
 ✅ **PR #1 merge เข้า `main` แล้ว + tag `v0.1.0`** (13 ส.ค. 2026)
 branch `claude/...` ยังใช้ทำงานต่อได้ — Phase 2.5 ค่อยเปิด PR ใบใหม่
@@ -294,15 +296,18 @@ npm run test:e2e  # Playwright smoke (ต้อง build ด้วย NEXT_PUBLI
 | 6.8 | Growth screens + หน้าแรก — backend #38 CSV export ✅ QA PASS ที่ `c4de11e` (fca2317 + c4de11e) · UI รอ frontend | @gb-frontend (+@gb-backend #38) | ⏳ |
 | 6.9 | Playwright checkpoint + `v1.1.0` | @gb-qa | ⏳ |
 
+**เจ้าของงานตัดสิน 24 พ.ย.:** ทำครบทั้ง 87 หน้า hi-fi รวมฟีเจอร์ใหม่ → แผนอยู่ที่ `docs/phase7-full-hifi-plan.md` (ระยะ 1 = v1.1.0 reskin หน้าที่มีอยู่ · ระยะ 2 = v1.2 wave A/B/C)
+
 **QA ล่าสุด (รับจาก planner · 4 พ.ย. 2026)** — ทุกใบผ่าน static + runtime จริง:
 - ใบ 21 (R3): my-payments 14/14
 - ใบ 23 (6.3): pay-flow 3/3 + my-balance (จาก full Playwright 62/62 ของ 6.5b)
 - ใบ 24 (6.5a): payment-admin 9 · payment-list 5 · finance-cash 7 · finance-range 10 = 31/31
 - ใบ 26–29 (R-roles-1 / 2a / 2b / 2c · migration 0050–0053): gang-roles 25/25 · treasurer-finance 16/16 · scheduler-sessions 10/10 · scheduler-statistics 7/7 · role-matrix 7/7 (golden ไม่เปลี่ยน)
-- 🔴 **cloud push 0050–0053 ยังห้าม** — ต้องรอ 0047–0049 (ใบ 17–19 HOLD รอ Task04 test-env) · cloud ยังอยู่ที่ 0046
+- 🟡 **cloud DB migrate 0047→0053 ทีละไฟล์ผ่านทั้งหมดแล้ว** (cloud = 0053) · สิทธิ์ anon บน cloud ตรงกับ local 24/24 · เจ้าของยกเลิก HOLD ของใบ 17–19 สำหรับการ push ขึ้น cloud แล้ว · **runtime test ใบ 17–19 ยังค้างกับ Task04** (ยังไม่ปิด)
 - 6.5b ✅ QA ใบ 30 PASS (`1dfaa09` + `f56decc`): typecheck 0 error · lint 0 error · unit 625 passed / 1 skipped · default build ผ่าน · full Playwright 62/62 (QA rerun เอง)
 - **WO-6.8 #38 CSV export — backend ✅ QA PASS ที่ `c4de11e`** (fca2317 + c4de11e): `exportFinanceReportCsv` ห่อ financeReport() เดิม · BOM/CRLF · กัน formula injection เฉพาะ field ข้อความ (field เงินไม่แตะ) · ค่าเงินคงเป็น string จาก DB · c4de11e คง error code FORBIDDEN (เดิมกลายเป็น INTERNAL_ERROR) · unit 19/19 · DB 3/3 · probe 7/7 (=HYPERLINK ใน DB จริง, 0.10/0.30/-0.20 ตรง) · coverage 12/12 · build 0 · **UI รอ frontend** (6.8)
 - **v1.1.0 ฝั่ง backend ครบแล้ว** (6.7 #51 + 6.8 #38) — ที่เหลือเป็น UI ของ frontend: 6.6b, 6.7, 6.8
+- **Provider (24 พ.ย.):** @gb-qa และ @gb-frontend เปลี่ยนเป็น Gemini แต่ติด 429 quota/billing · @gb-integrations ใช้ anthropic `claude-sonnet-5`
 - **WO-6.7 #51 onboardingChecklist — backend ✅ QA PASS ที่ `d553ed2`** (computed-only gate ด้วย `can(gang.update)`) · DB 24/24 · probe 6/6 (member ได้ null · outsider ได้ NOT_FOUND · admin ที่ไม่ใช่ owner อ่านได้ · plan inactive และ session ที่ถูกลบไม่นับ · ไม่ปนข้ามก๊วน · query fail ได้ INTERNAL_ERROR) · coverage 12/12 · build 0 · focused dashboard 2/2 · **UI checklist ยังรอ frontend** (6.7)
 - **WO-6.5c-DTO ✅ QA PASS** (`47b3591` + `9297922`): keyset pagination ของ registrations (2 นัดรวมกันเกิน max_rows 1000) · fields ใหม่ `inRatio`/`outRatio`, `maxPlayers`/`courtLabels`, `followingSession`, `viewerDisplayName` · origin ยังเป็น `1dd81a0` (hold เพราะ checkpoint `39dd2d5` ของ 6.6b ยังไม่ผ่าน QA) · ถัดไป: frontend 6.6b และ UI checklist (6.7)
 - **WO-6.6a ✅ QA PASS ที่ pin `b009d9a`** (รวม test fix `ac3601b`) — build ผ่าน · full Playwright 65/65 (4.0m) · `states.spec:76` ผ่าน · commits `a13c682`, `6c88c12`, `37636b8`, `ac3601b` · ถัดไป: frontend ทำ 6.6b
@@ -334,6 +339,12 @@ npm run test:e2e  # Playwright smoke (ต้อง build ด้วย NEXT_PUBLI
 - ⏸ **V1–V6: ยังไม่รัน** รอ authorize แยกต่อหน่วย
 - ✅ **V1 private-writer ACL canary: DONE** — real private root `C:/Users/peepe/gb-test-env-private/gb-env-proof-01` สร้างด้วย restricted DACL (SYSTEM + user เท่านั้น · 2 rules · protected=True) · เขียน canary ที่ไม่ใช่ความลับ 2 ไฟล์ (`canary-main.json`, `canary-manifest.json`) · 4 เทสต์ PASS (เขียนปกติ / ALREADY_EXISTS / WRITER_DENIED / RUNTIME_NOT_AUTHORIZED) · ไม่มี credential จริง · ไม่แตะ shared-local/card20 · source bug 2 รอบ (identifier mismatch + wrong-ACL-target/StrictMode) แก้แล้ว
 - ⏸ **V2 (real credential generation): ยังไม่รัน** รอ authorize แยก
+- **คำตอบเจ้าของงาน (1 ธ.ค. 2026) — จาก `projects/DECISIONS_PENDING.md`:**
+  - **D1** คง HB08 `225a971` เมื่อ QA สถานะ/ยกเลิก/scope ผ่าน
+  - **D2** HA01 คงไอคอนเดิม และระบุ known deviation ใน release notes v1.1.0
+  - **D3/4** พัก Card20 / Plan B / Task04 จนออกเวอร์ชัน — **ห้ามใช้ shared DB แทน Cards17–19**
+  - **D5–7 อนุมัติแบบมีเงื่อนไข (ยังไม่ได้ทำ):** QA+CI ผ่าน commit เดียวกัน → ตรวจ dry-run additive/compatible → cloud push + parity → PR merge/deploy → smoke → tag deployed SHA · หยุดถ้า fail และถามก่อนทำสิ่งที่ย้อนไม่ได้
+  - คิว 6.6b → 6.7 → 6.8 → 6.9 ตามเดิม
 - **เจ้าของตัดสิน (12 พ.ย. 2026):** พัก Task04 (test-env V2) จนกว่า v1.1.0 จะออก เพื่อประหยัดโควตา → ใบ 17–19 และ cloud push 0047→0053 ยัง HOLD ต่อ · integrations หยุดที่ P2 RED r3 (pause note `tools/test-env/docs/V2-PAUSE-2026-11-12.md`)
 - ⏸ card20 / shared-local resources **ไม่ถูกแตะ** (ยืนยัน 2 ทาง)
 - 🔴 shared-local credential incident ยัง **OPEN**

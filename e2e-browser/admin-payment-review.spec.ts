@@ -93,7 +93,10 @@ test('H32/H34: actual received → verify → overpayment; aborted request recov
   await expect(page.getByRole('group', { name: 'เงินคืนสมาชิก', exact: true })).toContainText('฿10.00');
   await expect(page.getByRole('group', { name: 'เงินสดสุทธิ', exact: true })).toContainText('฿165.00');
   await expect(page.getByText(/^ยอดค้าง ณ/)).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'สลิปแอดมิน', exact: true })).toBeVisible();
+  const transferTable = page.getByRole('table').filter({
+    has: page.getByRole('columnheader', { name: 'เงินโอนเข้า', exact: true }),
+  });
+  await expect(transferTable.getByRole('cell', { name: 'สลิปแอดมิน', exact: true })).toBeVisible();
   await listEvidence(page, 'reports');
   expect(watcher.cspViolations).toEqual([]);
 

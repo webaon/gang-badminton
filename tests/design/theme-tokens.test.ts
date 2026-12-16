@@ -398,4 +398,22 @@ describe('ทางเลือก primary โหมดมืด — ตัว�
     expect(contrast('#FFFFFF', P400)).toBeCloseTo(3.63, 2);
     expect(contrast('#FFFFFF', P300)).toBeCloseTo(2.24, 2);
   });
+
+  it('[WO-6.7] ปุ่ม variant "inverse" (HA01 CTA หลักบน hero เต็มจอ) ผ่าน AA ทั้งสองโหมด', () => {
+    // theme/src/badgame.ts: components.button['variant:inverse'] =
+    //   { backgroundColor: --color-background-surface, color: --color-text-accent }
+    // ใช้ text-accent (primary-300 มืด) ไม่ใช่ accent (primary-400) ตามเหตุผลเดียวกับ (ข)
+    // ข้างบน — primary-400 บน surface ไม่ผ่าน (4.08), primary-300 ผ่าน (6.61)
+    expect(contrast(P300, DARK_SURFACES['surface (navy-800)'])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#0169CC', '#FFFFFF')).toBeCloseTo(5.39, 2); // light: text-accent บน surface ขาว
+    expect(contrast('#0169CC', '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('[WO-6.7] theme/badgame.css ของ build มี .astryx-button.inverse จริง อ้าง token ที่ถูก', () => {
+    const m = /\.astryx-button\.inverse\s*\{([^}]*)\}/.exec(css);
+    expect(m, '.astryx-button.inverse rule ไม่พบใน theme/badgame.css — รัน npm run theme:build หรือยัง?').not.toBeNull();
+    const body = m![1];
+    expect(body).toMatch(/background-color:\s*var\(--color-background-surface\)/);
+    expect(body).toMatch(/color:\s*var\(--color-text-accent\)/);
+  });
 });

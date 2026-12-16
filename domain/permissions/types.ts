@@ -49,6 +49,8 @@ export const ACTIONS = [
   // [WO-B2 · ADR-012] ออกจากก๊วนเอง (ทุก role) / โอนความเป็นเจ้าของ (owner เท่านั้น)
   'gang.leave.self',
   'gang.ownership.transfer',
+  // [gap 6.7, planner อนุมัติ] ตั้งระดับฝีมือของตัวเองในก๊วนนี้ — ทุก role แก้ได้เฉพาะแถวตัวเอง
+  'gang.member.skill.self',
   // [WO-B5a · ADR-010] เครดิตสมาชิก: ดูของตัวเอง / ดูของคนอื่น (แอดมิน) / บันทึกยอดโอนเกิน (แอดมิน)
   'credit.read.self',
   'credit.read.other',

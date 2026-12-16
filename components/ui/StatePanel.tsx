@@ -41,6 +41,7 @@ export function StatePanel({
   children,
   fullPage = true,
   headingLevel = 1,
+  bottomActions = false,
 }: {
   tone?: StateTone;
   title: string;
@@ -50,10 +51,18 @@ export function StatePanel({
   children?: ReactNode;
   /** `true` = เต็มจอกึ่งกลาง (404/global) · `false` = อยู่ในโครง shell ที่มี header เดิมอยู่แล้ว */
   fullPage?: boolean;
+  /** HKsx: center the message and keep recovery links at the bottom on mobile. */
+  bottomActions?: boolean;
   headingLevel?: 1 | 2 | 3;
 }) {
   const { icon, color, circle } = TONE_ICON[tone];
 
+  const docked = fullPage && bottomActions;
+  const buttons = actions.map((a, i) => (
+    <Button key={a.label} label={a.label} href={a.href} onClick={a.onClick}
+      variant={a.variant ?? (i === 0 ? 'primary' : 'secondary')} size="lg"
+      width={docked ? '100%' : undefined} />
+  ));
   const body = (
     <EmptyState
       headingLevel={headingLevel}
@@ -64,21 +73,15 @@ export function StatePanel({
       }
       title={title}
       description={description}
-      actions={
-        <>
-          {actions.map((a, i) => (
-            <Button
-              key={a.label}
-              label={a.label}
-              href={a.href}
-              onClick={a.onClick}
-              variant={a.variant ?? (i === 0 ? 'primary' : 'secondary')}
-              size="lg"
-            />
-          ))}
-        </>
-      }
+      actions={docked ? undefined : <>{buttons}</>}
     />
+  );
+
+  if (docked) return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 p-4 text-center">
+      <VStack justify="center" className="flex-1">{body}{children}</VStack>
+      <VStack gap={2}>{buttons}</VStack>
+    </main>
   );
 
   return fullPage ? (

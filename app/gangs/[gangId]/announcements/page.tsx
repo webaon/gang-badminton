@@ -1,9 +1,12 @@
 import { notFound, redirect } from 'next/navigation';
+import { Heading } from '@astryxdesign/core/Heading';
+import { VStack } from '@astryxdesign/core/VStack';
 
 import { requireUser } from '@/lib/supabase/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { can } from '@/domain/permissions/can';
 import type { GangRole } from '@/domain/permissions/types';
+import { lineStatus } from '@/server/actions/line';
 import {
   AnnouncementsPanel,
   type AnnouncementRow,
@@ -49,7 +52,7 @@ export default async function AnnouncementsPage({
 
   const { data } = await supabase
     .from('announcements')
-    .select('id, title, body, published_at, image_urls')
+    .select('id, title, body, published_at, created_at, image_urls, profiles!announcements_created_by_fkey(display_name)')
     .eq('gang_id', gangId)
     .order('created_at', { ascending: false });
 
@@ -58,28 +61,37 @@ export default async function AnnouncementsPage({
     title: string;
     body: string;
     published_at: string | null;
+    created_at: string;
     image_urls: string[] | null;
+    profiles: { display_name: string } | null;
   };
 
-  const announcements: AnnouncementRow[] = ((data ?? []) as Row[]).map((a) => ({
+  const announcements: AnnouncementRow[] = ((data ?? []) as unknown as Row[]).map((a) => ({
     id: a.id,
     title: a.title,
     body: a.body,
     publishedAt: a.published_at,
+    createdAt: a.created_at,
+    authorName: a.profiles?.display_name ?? 'แอดมิน',
     imageCount: (a.image_urls ?? []).length,
   }));
 
+  const canManage = can({ role }, 'announcement.manage');
+  // แสดง "ส่งเข้า LINE OA" ตามสถานะจริงเท่านั้น (hi-fi HG37) — ไม่มี toggle ควบคุมเอง
+  // (publish_announcement enqueue ให้ทุกช่องอัตโนมัติอยู่แล้ว ไม่ใช่สิ่งที่ผู้โพสต์เลือกต่อโพสต์)
+  const line = canManage ? await lineStatus(gangId) : null;
+  const lineConnected = line?.success === true && line.data.isEnabled;
+
   return (
-    <section className="mx-auto max-w-2xl p-4">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">ประกาศ · {gang.name}</h1>
-      </div>
+    <VStack as="main" gap={4} padding={4} className="mx-auto w-full max-w-2xl">
+      <Heading level={1}>ประกาศ · {gang.name}</Heading>
 
       <AnnouncementsPanel
         gangId={gangId}
         announcements={announcements}
-        canManage={can({ role }, 'announcement.manage')}
+        canManage={canManage}
+        lineConnected={lineConnected}
       />
-    </section>
+    </VStack>
   );
 }

@@ -23,7 +23,7 @@ const STATUS: Record<string, string> = { pending: 'รอโอน', submitted: 
 const CONFIRM: Record<Step, string> = { received: 'บันทึกยอดที่โอนจริง', verify: 'ยืนยันการจ่าย', reject: 'ยืนยันปฏิเสธ', overpayment: 'บันทึกโอนเกินเข้าเครดิต' };
 
 /** One explicit mutation per confirmation; re-read server state before offering another step. */
-export function PaymentReview({ initial }: { initial: PaymentDetail }) {
+export function PaymentReview({ initial, inline = false, sessionTitles, submittedAt }: { initial: PaymentDetail; inline?: boolean; sessionTitles?: string[]; submittedAt?: string | null }) {
   const [detail, setDetail] = useState(initial);
   const [received, setReceived] = useState(initial.receivedAmount ?? '');
   const [reason, setReason] = useState('');
@@ -66,17 +66,22 @@ export function PaymentReview({ initial }: { initial: PaymentDetail }) {
     finally { busy.current = false; setPending(false); }
   }
   const locked = pending || stale;
-  return <VStack gap={4}>
-    <Heading level={1}>ตรวจสลิป</Heading>
-    <Text>{detail.payerDisplayName ?? 'ไม่ทราบชื่อผู้จ่าย'} · {STATUS[detail.status] ?? 'ไม่ทราบสถานะ'}</Text>
-    <Heading level={2}>ยอดใบจ่าย {baht(detail.amount)}</Heading>
-    {detail.slip ? <VStack gap={2}>
+  return <section className={inline ? 'grid min-w-0 content-start gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]' : 'grid gap-4'}>
+    <VStack gap={3} className="min-w-0">
+    <Heading level={inline ? 2 : 1}>{inline ? 'สลิปการโอน' : 'ตรวจสลิป'}</Heading>    {detail.slip ? <VStack gap={2}>
       {detail.slip.kind === 'image' && !imageFailed ? <Image unoptimized src={detail.slip.url} alt="สลิปการโอน" width={640} height={900}
         className="h-auto max-h-screen w-full object-contain" onError={() => setImageFailed(true)} />
         : <Text>{detail.slip.kind === 'pdf' ? 'สลิป PDF — เปิดเอกสารเพื่อตรวจสอบ' : 'แสดงตัวอย่างไม่ได้ — เปิดไฟล์ต้นฉบับเพื่อตรวจสอบ'}</Text>}
       <Button variant="secondary" label="เปิดสลิปต้นฉบับ" href={detail.slip.url} target="_blank" rel="noopener noreferrer" />
       <Text type="supporting" size="sm">ลิงก์มีอายุ 5 นาที หากเปิดไม่ได้ให้โหลดข้อมูลใหม่</Text>
     </VStack> : <Banner status="warning" title="ยังไม่มีสลิปแนบ" />}
+    </VStack>
+    <VStack gap={3} className="min-w-0">
+    <Heading level={2}>ตรวจยอดและยืนยัน</Heading>
+    <Text>{detail.payerDisplayName ?? 'ไม่ทราบชื่อผู้จ่าย'} · {STATUS[detail.status] ?? 'ไม่ทราบสถานะ'}</Text>
+    {sessionTitles?.length ? <Text>นัด: {sessionTitles.join(' · ')}</Text> : null}
+    {submittedAt ? <Text>ส่งเมื่อ {new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(submittedAt))}</Text> : null}
+    <Heading level={2}>ยอดใบจ่าย {baht(detail.amount)}</Heading>
     <Text>ยอดที่โอนจริง: {detail.receivedAmount === null ? 'ยังไม่บันทึก' : baht(detail.receivedAmount)}</Text>
     <Banner status={detail.comparison === 'under' ? 'warning' : 'info'} title={COMPARISON[detail.comparison]}
       description={detail.comparison === 'over' ? `ส่วนเกิน ${baht(detail.overpaymentAmount)}` : undefined} />
@@ -109,5 +114,6 @@ export function PaymentReview({ initial }: { initial: PaymentDetail }) {
       <Button variant="ghost" label="ดูประวัติรายการหนี้" href={`/gangs/${detail.gangId}/payments/charges/${allocation.chargeId}`} />
       <Text hasTabularNumbers>{baht(allocation.amount)}</Text>
     </HStack>)}
-  </VStack>;
+    </VStack>
+  </section>;
 }

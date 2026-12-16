@@ -2,13 +2,16 @@
 
 import { actionError } from '@/lib/i18n/error-text';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
-import { Card } from '@astryxdesign/core/Card';
+import { Heading } from '@astryxdesign/core/Heading';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { TextInput } from '@astryxdesign/core/TextInput';
+import { VStack } from '@astryxdesign/core/VStack';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Text } from '@astryxdesign/core/Text';
 
 import { DAY_LABELS, type Recurrence } from '@/domain/sessions/recurrence';
 import {
@@ -27,7 +30,7 @@ export type TemplateRow = {
   allowGuests: boolean;
   isActive: boolean;
   recurrence: Recurrence;
-  /** จำนวนนัดที่ generate จากตารางนี้และยังไม่ถึงเวลา */
+  /** รายการที่สร้างไว้และยังไม่ถึงเวลา รวมรายการที่ยกเลิกแล้ว ไม่ใช่จำนวนที่เล่นได้ */
   upcoming: number;
 };
 
@@ -61,18 +64,28 @@ export function TemplatesPanel({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const inFlight = useRef(false);
 
   async function run(fn: () => Promise<{ success: boolean; error?: { message: string } }>) {
+    if (inFlight.current) return false;
+    inFlight.current = true;
     setPending(true);
     setError(null);
     setNotice(null);
 
-    const result = await fn();
-    if (result.success) router.refresh();
-    else setError(actionError(result.error));
-
-    setPending(false);
-    return result.success;
+    try {
+      const result = await fn();
+      if (result.success) router.refresh();
+      else setError(actionError(result.error));
+      return result.success;
+    } catch {
+      setNotice(null);
+      setError(actionError(undefined));
+      return false;
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
   }
 
   async function onSubmit(event: FormEvent) {
@@ -112,47 +125,57 @@ export function TemplatesPanel({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <VStack gap={3} className="min-w-0 [&_button]:min-h-11 [&_button]:min-w-11">
+      <Text type="supporting">
+        ทุกสัปดาห์ · ระบบสร้างนัดเป็นร่างล่วงหน้า 14 วัน (2 สัปดาห์) ทุกวัน
+        — เปิดรับลงชื่อได้จากหน้านัดแต่ละรายการ
+      </Text>
+      <Text type="supporting">
+        ปิดตารางจะหยุดสร้างรอบใหม่ แต่นัดที่สร้างไปแล้วยังอยู่
+      </Text>
       {error ? <Banner status="error" title={error} /> : null}
       {notice ? (
         <Banner status="success" title={notice} isDismissable onDismiss={() => setNotice(null)} />
       ) : null}
 
       {templates.length === 0 && editing === null ? (
-        <p className="text-sm">
+        <Text>
           ยังไม่มีตารางประจำ — ตั้งไว้แล้วระบบจะสร้างนัดล่วงหน้าให้ 2 สัปดาห์ทุกวัน
-        </p>
+        </Text>
       ) : null}
 
-      <ul className="flex flex-col gap-3">
-        {templates.map((t) => (
-          <li key={t.id}>
-            <Card padding={4}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-medium">{t.name}</p>
-                  <p className="text-sm">
+      {editing === null ? (
+        <VStack as="ul" gap={0} aria-label="ตารางประจำ">
+          {templates.map((t) => (
+            <VStack as="li" key={t.id} gap={3} paddingBlock={4} className="border-b border-default">
+              <HStack gap={3} justify="between" align="start" wrap="wrap">
+                <VStack gap={1} className="min-w-0 break-words">
+                  <Text type="label">{t.name}</Text>
+                  <Text>
                     {t.recurrence.days.map((d) => DAY_LABELS[d]).join(' · ') || 'ยังไม่เลือกวัน'}{' '}
                     {t.recurrence.startTime}–{t.recurrence.endTime}
-                  </p>
-                  <p className="text-xs opacity-70">
+                  </Text>
+                  <Text type="supporting">
                     {t.venue ? `${t.venue} · ` : ''}
-                    {t.courtCount} คอร์ท · รับ {t.maxPlayers} คน · สร้างล่วงหน้าแล้ว {t.upcoming} นัด
-                  </p>
-                </div>
+                    {t.courtCount} คอร์ท · รับ {t.maxPlayers} คน
+                  </Text>
+                  <Text type="supporting">
+                    รายการล่วงหน้า {t.upcoming} รายการ · รวมรายการที่ยกเลิกแล้ว
+                  </Text>
+                </VStack>
                 <Badge label={t.isActive ? 'เปิดอยู่' : 'ปิดอยู่'} />
-              </div>
+              </HStack>
 
-              <div className="mt-3 flex flex-wrap gap-2">
+              <HStack gap={2} wrap="wrap">
                 <Button
-                  size="sm"
+                  size="md"
                   label="แก้ไข"
                   isDisabled={pending}
                   onClick={() => setEditing(t)}
                 />
                 <Button
-                  size="sm"
-                  variant="primary"
+                  size="md"
+                  variant="secondary"
                   label="สร้างล่วงหน้าเลย"
                   isDisabled={pending || !t.isActive}
                   onClick={() =>
@@ -170,26 +193,29 @@ export function TemplatesPanel({
                   }
                 />
                 <Button
-                  size="sm"
+                  size="md"
                   variant="ghost"
                   label={t.isActive ? 'ปิดตาราง' : 'เปิดตาราง'}
                   isDisabled={pending}
                   onClick={() => run(() => setTemplateActive(gangId, t.id, !t.isActive))}
                 />
-              </div>
-            </Card>
-          </li>
-        ))}
-      </ul>
+              </HStack>
+            </VStack>
+          ))}
+        </VStack>
+      ) : null}
 
       {editing === null ? (
-        <div>
-          <Button variant="primary" label="เพิ่มตารางประจำ" onClick={() => setEditing(EMPTY)} />
-        </div>
+        <HStack>
+          <Button variant="primary" label="เพิ่มตารางประจำ" isDisabled={pending} onClick={() => setEditing(EMPTY)} />
+        </HStack>
       ) : (
-        <Card padding={4}>
-          <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
-            <TextInput
+        <form onSubmit={onSubmit} noValidate aria-labelledby="template-editor-title">
+          <VStack gap={5} className="min-w-0">
+            <Heading level={2} id="template-editor-title">
+              {editing.id === '' ? 'เพิ่มตารางประจำ' : 'แก้ไขตารางประจำ'}
+            </Heading>
+            <TextInput isDisabled={pending}
               label="ชื่อตาราง"
               value={editing.name}
               onChange={(v) => setEditing({ ...editing, name: v })}
@@ -197,23 +223,24 @@ export function TemplatesPanel({
               description="ใช้เป็นชื่อนัดที่สร้างขึ้นมา เช่น “ซ้อมประจำสัปดาห์”"
             />
 
-            <div>
-              <p className="mb-2 text-sm font-medium">เล่นวันไหนบ้าง</p>
-              <div className="flex flex-wrap gap-3">
+            <VStack gap={2} role="group" aria-labelledby="template-days-label">
+              <Text type="label" id="template-days-label">เล่นวันไหนบ้าง</Text>
+              <Text type="supporting">เลือกได้มากกว่าหนึ่งวัน · ใช้เวลาเดียวกันทุกวันที่เลือก</Text>
+              <HStack gap={3} wrap="wrap">
                 {DAY_LABELS.map((label, day) => (
-                  <CheckboxInput
+                  <CheckboxInput isDisabled={pending} className="[&_input]:min-h-11 [&_input]:min-w-11 [&_label]:flex [&_label]:min-h-11 [&_label]:min-w-11 [&_label]:items-center [&>div>div:first-child]:min-h-11 [&>div>div:first-child]:min-w-11"
                     key={label}
                     label={label}
-                    size="sm"
+                    size="md"
                     value={editing.recurrence.days.includes(day)}
                     onChange={() => toggleDay(day)}
                   />
                 ))}
-              </div>
-            </div>
+              </HStack>
+            </VStack>
 
-            <div className="flex gap-2">
-              <TextInput
+            <VStack gap={2} className="grid grid-cols-1 sm:grid-cols-2">
+              <TextInput isDisabled={pending}
                 label="เวลาเริ่ม"
                 value={editing.recurrence.startTime}
                 onChange={(v) =>
@@ -221,7 +248,7 @@ export function TemplatesPanel({
                 }
                 placeholder="19:00"
               />
-              <TextInput
+              <TextInput isDisabled={pending}
                 label="เวลาจบ"
                 value={editing.recurrence.endTime}
                 onChange={(v) =>
@@ -230,44 +257,44 @@ export function TemplatesPanel({
                 placeholder="21:00"
                 description="เวลาของก๊วน · จบข้ามเที่ยงคืนได้"
               />
-            </div>
+            </VStack>
 
-            <TextInput
+            <TextInput isDisabled={pending}
               label="สถานที่"
               value={editing.venue ?? ''}
               onChange={(v) => setEditing({ ...editing, venue: v })}
             />
 
-            <div className="flex gap-2">
-              <TextInput
+            <VStack gap={2} className="grid grid-cols-1 sm:grid-cols-2">
+              <TextInput isDisabled={pending}
                 label="จำนวนคอร์ท"
                 value={String(editing.courtCount)}
                 onChange={(v) => setEditing({ ...editing, courtCount: Number(v) || 0 })}
               />
-              <TextInput
+              <TextInput isDisabled={pending}
                 label="รับกี่คน"
                 value={String(editing.maxPlayers)}
                 onChange={(v) => setEditing({ ...editing, maxPlayers: Number(v) || 0 })}
               />
-            </div>
+            </VStack>
 
-            <CheckboxInput
+            <CheckboxInput isDisabled={pending} className="[&_input]:min-h-11 [&_input]:min-w-11 [&_label]:flex [&_label]:min-h-11 [&_label]:min-w-11 [&_label]:items-center [&>div>div:first-child]:min-h-11 [&>div>div:first-child]:min-w-11"
               label="ให้แขกลงชื่อได้"
               value={editing.allowGuests}
               onChange={(v) => setEditing({ ...editing, allowGuests: v })}
             />
 
-            <div className="flex gap-2">
+            <HStack gap={2} wrap="wrap">
               <Button type="submit" variant="primary" label="บันทึก" isLoading={pending} />
-              <Button label="ยกเลิก" onClick={() => setEditing(null)} />
-            </div>
+              <Button label="ยกเลิก" isDisabled={pending} onClick={() => setEditing(null)} />
+            </HStack>
 
-            <p className="text-xs opacity-70">
+            <Text type="supporting">
               แก้ตารางมีผลกับรอบที่ยังไม่ถูกสร้างเท่านั้น — นัดที่สร้างไปแล้วต้องแก้ทีละนัด
-            </p>
-          </form>
-        </Card>
+            </Text>
+          </VStack>
+        </form>
       )}
-    </div>
+    </VStack>
   );
 }

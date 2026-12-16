@@ -5,15 +5,33 @@ import { correlationIdFrom, type ApiResponse } from '@/shared/api';
 import { moneyFromDb } from '@/lib/supabase/money';
 import { calculateFinanceReport, assertReportReconciles, type ReportCharge } from '@/domain/reports/finance';
 import { buildFinanceReportCsv } from '@/domain/reports/finance-csv';
-import { fromSatang, sumSatang, toSatang } from '@/domain/billing/money';
+import { fromSatang, multiplyQuantityByPrice, sumSatang, toSatang } from '@/domain/billing/money';
+import { courtPlusShuttleFromJson } from '@/domain/policies/pricing';
 import { ADMIN_READ_PAGE, allById, financeReader, relatedRows } from '@/server/payments/admin-read';
 import { financeRange, type FinanceDateRange } from '@/server/payments/report-range';
 import { readPeriodCash } from '@/server/payments/report-cash';
 
+type SessionSnapshot = { pricing_plan?: { type?: string; params?: unknown } } | null;
 type Charge = {
-  id: string; type: string; amount: string | number; created_at: string;
+  id: string; type: string; amount: string | number; created_at: string; session_id: string | null;
   breakdown: { rounding_surplus?: string | number };
-  sessions: { starts_at: string } | null;
+  sessions: { title: string; starts_at: string; snapshot: SessionSnapshot } | null;
+};
+type Game = { id: string; session_id: string; shuttles_used: string | number };
+/** [WO-6.8 #38b] แถวต่อนัด — ดูสัญญาที่คุยกับ planner ก่อนเขียน (contract approved) */
+export type FinanceSessionRow = {
+  sessionId: string;
+  title: string;
+  startsAt: string;
+  headcount: number;
+  /** null = นัดนี้เป็น flat_rate (หรือโมเดลอื่นที่ไม่มีค่าสนาม/ค่าลูกแยก) ไม่ใช่ "0 บาทจริง" */
+  courtCost: string | null;
+  shuttleCost: string | null;
+  totalCost: string;
+  charged: string;
+  /** ยอดที่จัดสรรแล้วสะสมถึงปัจจุบัน (accrual-cohort เดียวกับ report.charged/outstanding — ไม่ใช่
+   *  เงินสดที่ verified แค่ในช่วงวันที่เลือกแบบ cashInBySession) — UI label: "เก็บได้แล้ว (ถึงวันนี้)" */
+  collected: string;
 };
 type Allocation = {
   id: string; session_charge_id: string; amount: string | number; source: string;
@@ -52,7 +70,7 @@ export async function financeReport(gangId: string, dates: FinanceDateRange) {
     };
     const [allCharges, periodCash, refunds, credit, incomes, expenses] = await Promise.all([
       allById<Charge>((after) => {
-        let q = db.from('session_charges').select('id,type,amount,created_at,breakdown,sessions!session_charges_session_id_fkey(starts_at)')
+        let q = db.from('session_charges').select('id,type,amount,created_at,breakdown,session_id,sessions!session_charges_session_id_fkey(title,starts_at,snapshot)')
           .eq('gang_id', gangId).order('id').limit(ADMIN_READ_PAGE);
         if (after) q = q.gt('id', after);
         return q;
@@ -98,6 +116,7 @@ export async function financeReport(gangId: string, dates: FinanceDateRange) {
       refunds: [], roundingSurplus: moneyFromDb(c.breakdown?.rounding_surplus ?? '0.00'),
     }));
     const cohortReport = calculateFinanceReport({ charges: cohortInput, otherIncomes: [], expenses: [] });
+    const sessions = await buildSessionRows(db, cohort, cohortInput);
     const cashAllocations = grouped(periodCash.allocations, (a) => a.session_charge_id);
     const cashRefunds = grouped(refunds, (a) => a.session_charge_id);
     const cashIds = new Set([...cashAllocations.keys(), ...cashRefunds.keys()]);
@@ -130,8 +149,64 @@ export async function financeReport(gangId: string, dates: FinanceDateRange) {
       range, outstandingAsOf, report, actualCost, allocatedInPeriod, creditAllocated,
       transferIn: periodCash.transferIn, refunds: refunded, cashInBySession: periodCash.cashInBySession,
       entries: [...toEntries('income', incomes), ...toEntries('expense', expenses)].sort((a, b) => b.occurredOn.localeCompare(a.occurredOn) || a.id.localeCompare(b.id)),
+      sessions,
     };
   });
+}
+
+/** [WO-6.8 #38b, planner อนุมัติ] ตารางต่อนัดของ financeReport() — ดึงจาก `cohort`/`cohortInput`
+ * ที่ financeReport() โหลดไว้แล้วทั้งหมด (charge rows + allocated-to-date ต่อ charge) ไม่ query
+ * `session_charges`/`payment_allocations` ซ้ำ — query ใหม่ตัวเดียวคือ SUM(games.shuttles_used)
+ * ต่อนัด (เฉพาะนัดที่เป็น court_plus_shuttle) ผ่าน `relatedRows()` เดิม (keyset-paginate +
+ * batch .in() 50 ตัว — กัน PostgREST max_rows=1000 เหมือน F1 fix ของ dashboard.ts)
+ *
+ * 🔴 ตัด charge ประเภท 'monthly_fee' ออก (ไม่มี session_id ผูกนัดไหนเลย) — เหลือแต่ type='session'
+ */
+async function buildSessionRows(
+  db: Awaited<ReturnType<typeof financeReader>>['db'],
+  cohort: readonly Charge[],
+  cohortInput: readonly ReportCharge[],
+): Promise<FinanceSessionRow[]> {
+  const bySession = grouped(
+    cohort.filter((c): c is Charge & { session_id: string; sessions: NonNullable<Charge['sessions']> } =>
+      c.session_id !== null && c.sessions !== null),
+    (c) => c.session_id,
+  );
+  if (bySession.size === 0) return [];
+
+  const allocatedByChargeId = new Map(cohortInput.map((c) => [c.chargeId, c.allocated]));
+
+  const courtPlusShuttleSessionIds = [...bySession.entries()]
+    .filter(([, rows]) => rows[0].sessions.snapshot?.pricing_plan?.type === 'court_plus_shuttle')
+    .map(([sessionId]) => sessionId);
+  const games = await relatedRows<Game>(db, 'games', 'session_id', courtPlusShuttleSessionIds, 'id,session_id,shuttles_used');
+  const shuttlesUsedBySession = new Map(
+    [...grouped(games, (g) => g.session_id)].map(([sessionId, rows]) => [
+      sessionId,
+      fromSatang(sumSatang(rows.map((g) => toSatang(moneyFromDb(g.shuttles_used))))),
+    ]),
+  );
+
+  const rows: FinanceSessionRow[] = [...bySession.entries()].map(([sessionId, charges]) => {
+    const meta = charges[0].sessions;
+    const charged = sum(charges.map((c) => moneyFromDb(c.amount)));
+    const roundingSurplusSum = sum(charges.map((c) => moneyFromDb(c.breakdown?.rounding_surplus ?? '0.00')));
+    const totalCost = fromSatang(toSatang(charged) - toSatang(roundingSurplusSum));
+    const collected = sum(charges.flatMap((c) => allocatedByChargeId.get(c.id) ?? []));
+
+    let courtCost: string | null = null;
+    let shuttleCost: string | null = null;
+    if (meta.snapshot?.pricing_plan?.type === 'court_plus_shuttle') {
+      const { courtFeeTotal, shuttlePrice } = courtPlusShuttleFromJson(meta.snapshot.pricing_plan.params);
+      courtCost = courtFeeTotal;
+      const shuttlesUsedTotal = shuttlesUsedBySession.get(sessionId) ?? '0.00';
+      shuttleCost = multiplyQuantityByPrice(shuttlePrice, shuttlesUsedTotal);
+    }
+
+    return { sessionId, title: meta.title, startsAt: meta.starts_at, headcount: charges.length, courtCost, shuttleCost, totalCost, charged, collected };
+  });
+
+  return rows.sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.sessionId.localeCompare(b.sessionId));
 }
 
 /**

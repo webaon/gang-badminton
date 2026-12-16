@@ -54,6 +54,7 @@ export async function signUpWithPassword(
   email: string,
   password: string,
   displayName: string,
+  phone?: string | null,
 ): Promise<ApiResponse<{ needsEmailConfirmation: boolean }>> {
   const cid = await correlationId();
 
@@ -68,9 +69,12 @@ export async function signUpWithPassword(
       email,
       password,
       options: {
-        // 🔴 trigger `handle_new_user` อ่านชื่อจากตรงนี้ (migration 0014)
-        //    ถ้าไม่ส่งมา ผู้ใช้จะได้ชื่อ fallback จากส่วนหน้าของอีเมลแทน
-        data: { display_name: displayName.trim() },
+        // 🔴 trigger `handle_new_user` อ่านทั้งสองคีย์นี้จากตรงนี้ (migration 0014)
+        //    ถ้าไม่ส่งมา ผู้ใช้จะได้ชื่อ fallback จากส่วนหน้าของอีเมลแทน / เบอร์ว่าง
+        data: {
+          display_name: displayName.trim(),
+          phone: phone?.trim() || undefined,
+        },
       },
     });
 

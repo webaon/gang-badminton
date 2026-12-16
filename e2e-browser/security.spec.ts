@@ -51,7 +51,7 @@ test.describe('WO-5.B (ปิดใน 5.E) — ไม่มี CSP violation �
 
     await page.goto('/');
     // ลิงก์บนหน้าแรกใช้ next/link ผ่าน LinkProvider ⇒ ถ้า JS โดน CSP บล็อก การกดจะไม่พาไปไหน
-    await page.getByRole('link', { name: 'ค้นหาก๊วนใกล้ตัว' }).click();
+    await page.getByRole('link', { name: 'ค้นหาก๊วนแถวบ้าน →', exact: true }).click();
     await page.waitForURL(/\/discover/);
 
     expect(console.cspViolations).toEqual([]);

@@ -162,13 +162,13 @@ describe('เมนูตรงกับ can() ทุก role × flag (ไม่
 });
 
 describe('href', () => {
-  it('เมนูของก๊วนอยู่ใต้ /gangs/:id/ · "ฉัน" ไป /profile', () => {
+  it('เมนูของก๊วนอยู่ใต้ /gangs/:id/ · "ฉัน" ไป /gangs/:id/me (WO-6.8 #41, ไม่ใช่ /profile อีกต่อไป)', () => {
     const m = buildGangMenu({ role: 'admin', features: { ...ALL_OFF, statistics: true } }, 'abc');
     expect(m.tabs.map((t) => t.href)).toEqual([
       '/gangs/abc/sessions',
       '/gangs/abc/payments',
       '/gangs/abc/stats',
-      '/profile',
+      '/gangs/abc/me',
     ]);
   });
 });
@@ -193,10 +193,11 @@ describe('activeMenuId', () => {
     expect(activeMenuId('/gangs/g1/sessions', m.side)).not.toBe('dashboard');
   });
 
-  it('หน้าอื่น ๆ + /profile + query/hash', () => {
+  it('หน้าอื่น ๆ + /gangs/:id/me + query/hash', () => {
     expect(activeMenuId('/gangs/g1/settings?tab=x', m.side)).toBe('settings');
     expect(activeMenuId('/gangs/g1/payments#top', m.tabs)).toBe('payments');
-    expect(activeMenuId('/profile', m.tabs)).toBe('profile');
+    expect(activeMenuId('/gangs/g1/me', m.tabs)).toBe('profile');
+    expect(activeMenuId('/profile', m.tabs)).toBeNull();
     expect(activeMenuId('/gangs/g1/line', m.tabs)).toBeNull();
   });
 });

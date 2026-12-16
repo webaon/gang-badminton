@@ -969,7 +969,7 @@ const INVENTORY_FNS = [
   'add_gang_member_by_email', 'decide_join_request',
   'cancel_registration', 'create_gang', 'credit_cash_payout', 'credit_return_charge', 'credit_topup', 'is_gang_admin',
   'is_payment_visible', 'is_session_admin', 'leave_gang', 'preview_cancel_registration', 'promote_waitlist',
-  'record_overpayment', 'request_to_join_gang', 'set_payment_received_amount', 'transfer_gang_ownership',
+  'record_overpayment', 'request_to_join_gang', 'set_my_skill_level', 'set_payment_received_amount', 'transfer_gang_ownership',
   'actor_is_gang_admin', 'is_gang_member',
 ];
 
@@ -980,8 +980,10 @@ const INVENTORY_FNS = [
  *  - assign  = เขียนค่า role ลงข้อมูล โดย *ไม่ตรวจ actor ใน DB* (EXECUTE เฉพาะ service_role · ด่านจริง = can() ฝั่ง TS)
  *  - grant   = ให้ role แรกเริ่ม (create_gang → owner)
  *  - guard   = trigger ที่คุมความสอดคล้องของ role กับชุดสิทธิ์ (ไม่ใช่ด่านสิทธิ์ของผู้ใช้)
+ *  - none    = เอ่ยคำว่า "role" แค่ใน comment อธิบายว่า "ไม่แตะ" (ไม่มี logic เช็ค/เขียน/เลือกด้วย role
+ *              เลย) — ตรวจโค้ดแล้ว ณ migration ที่สร้าง ไม่ต้องมีเคสใน matrix เพราะไม่ใช่ด่านสิทธิ์อะไรเลย
  */
-const ROLE_TEXT_CLASS: Record<string, 'authz' | 'select' | 'assign' | 'grant' | 'guard'> = {
+const ROLE_TEXT_CLASS: Record<string, 'authz' | 'select' | 'assign' | 'grant' | 'guard' | 'none'> = {
   // ADR-015 (R-roles-1)
   has_gang_permission: 'authz',
   gangs_with_permission: 'authz', // รูปชุด (uuid[]) ของ has_gang_permission สำหรับ policy แบบ InitPlan — ต้องเท่ากันทุก action (เทสต์ treasurer-finance)
@@ -997,6 +999,11 @@ const ROLE_TEXT_CLASS: Record<string, 'authz' | 'select' | 'assign' | 'grant' | 
   request_to_join_gang: 'select',
   add_gang_member_by_email: 'assign',
   decide_join_request: 'assign',
+  // [gap 6.7, เจ้าของงานอนุมัติ 24 พ.ย. 2026] มี comment ในฟังก์ชันพูดถึง "role/is_monthly_member" แค่บอกว่า
+  // *ไม่แตะ* คอลัมน์พวกนี้ (UPDATE เฉพาะ skill_level_id) — ไม่มี logic เช็ค/เขียน/เลือกด้วย role เลยสักบรรทัด
+  // ตรวจแล้วว่าด่านสิทธิ์จริงคือ EXECUTE service_role เท่านั้น (เหมือน leave_gang/credit_topup) + assertCan()
+  // ฝั่ง TS เช็ค gang.member.skill.self ก่อนเรียก — ไม่มีอะไรให้เพิ่มใน matrix/extras
+  set_my_skill_level: 'none',
   create_gang: 'grant',
 };
 
@@ -1016,7 +1023,7 @@ describe('R-roles-0 — EXECUTE grants + inventory', () => {
 
     // ฟังก์ชันที่รับ p_actor_id ต้องไม่เปิดให้ anon/authenticated (ปลอม actor ได้ถ้าเปิด)
     for (const [sig, g] of Object.entries(out)) {
-      if (/actor|credit_|promote_waitlist|record_overpayment|set_payment_received|cancel_registration|leave_gang|transfer_gang/.test(sig)) {
+      if (/actor|credit_|promote_waitlist|record_overpayment|set_payment_received|set_my_skill_level|cancel_registration|leave_gang|transfer_gang/.test(sig)) {
         expect(g.anon, sig).toBe(false);
         expect(g.authenticated, sig).toBe(false);
         expect(g.service_role, sig).toBe(true);

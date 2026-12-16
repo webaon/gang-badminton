@@ -59,14 +59,15 @@ export function LedgerPanel({ gangId, rows, payers, permissions }: {
   return <VStack gap={3}>
     {error ? <Banner status="error" title={error} /> : null}
     {uncertain ? <Banner status="warning" title="ตรวจสถานะล่าสุดก่อนทำรายการอีกครั้ง" description="รายการอาจบันทึกแล้ว เปิดประวัติหรือโหลดหน้าใหม่ก่อนส่งซ้ำ" /> : null}
-    {rows.map((row) => <Card key={row.id} padding={4}><VStack gap={2}>
-      <HStack justify="between" wrap="wrap" gap={2}>
-        <Heading level={2}>{row.displayName}</Heading><Text weight="semibold" hasTabularNumbers>{baht(row.outstanding)}</Text>
-      </HStack>
+    {rows.map((row) => <Card key={row.id} padding={4}><VStack gap={3} className="lg:!grid lg:grid-cols-[1fr_1.3fr_1fr_1fr] lg:items-start">
+      <Heading level={3}>{row.displayName}</Heading>
       <Text>{row.type === 'monthly_fee' ? 'ค่าสมาชิกรายเดือน' : `นัด: ${row.sessionTitle ?? 'ไม่ทราบชื่อนัด'}`}</Text>
-      <Text>ยอดเรียกเก็บ {baht(row.amount)} · ชำระแล้ว {baht(row.paid)}</Text>
+      <VStack gap={1}>
+        <Text weight="semibold" hasTabularNumbers>{baht(row.outstanding)}</Text>
+        <Text type="supporting" size="sm">ยอดเรียกเก็บ {baht(row.amount)} · ชำระแล้ว {baht(row.paid)}</Text>
+      </VStack>
       <Text>{row.status === 'outstanding' ? `อายุหนี้ ${row.daysOutstanding} วัน` : row.status === 'credit' ? 'ต้องคืนสมาชิก' : 'ชำระครบ'}</Text>
-      <HStack wrap="wrap" gap={2}>
+      <HStack wrap="wrap" gap={2} className="lg:col-span-full">
         {permissions.combine && row.status === 'outstanding' ? <CheckboxInput label={`เลือก ${row.displayName}`} value={selected.includes(row.id)}
           isDisabled={pending || uncertain || confirmation !== null} onChange={(checked) => setSelected(checked ? [...selected, row.id] : selected.filter((id) => id !== row.id))} /> : null}
         <Button label="ดูประวัติรายการหนี้" variant="ghost" href={`/gangs/${gangId}/payments/charges/${row.id}`} />

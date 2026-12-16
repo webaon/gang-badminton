@@ -15,6 +15,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { GANG_ROLES, type GangRole } from '@/domain/permissions/types';
 import { addMemberByEmail, changeMemberRole, removeMember } from '@/server/actions/members';
 import { setMonthlyMembership } from '@/server/actions/membership';
+import { LeaveGangButton } from '@/features/gangs/LeaveGangButton';
 
 const ROLE_LABELS: Record<GangRole, string> = {
   owner: 'เจ้าของก๊วน',
@@ -227,6 +228,8 @@ export function MembersPanel({
                 </HStack>
               ) : null}
             </HStack>
+
+            {member.userId === currentUserId ? <LeaveGangButton gangId={gangId} /> : null}
 
             {canManage && removeId === member.id ? (
               <VStack id={`remove-member-${member.id}`} gap={3} padding={4} className="bg-surface rounded-lg">

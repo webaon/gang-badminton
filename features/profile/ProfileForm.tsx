@@ -6,6 +6,7 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { FormLayout } from '@astryxdesign/core/FormLayout';
 import { TextInput } from '@astryxdesign/core/TextInput';
+import { VStack } from '@astryxdesign/core/VStack';
 
 import { updateOwnProfile } from '@/server/actions/profile';
 
@@ -41,36 +42,30 @@ export function ProfileForm({ initialDisplayName, initialPhone, email }: Profile
 
   return (
     <form onSubmit={onSubmit} noValidate>
-      <FormLayout direction="vertical">
-        <TextInput label="อีเมล" value={email} onChange={() => {}} isDisabled />
-        <TextInput
-          label="ชื่อที่ใช้แสดง"
-          value={displayName}
-          onChange={setDisplayName}
-          isRequired
-        />
-        <TextInput
-          label="เบอร์โทร"
-          value={phone}
-          onChange={setPhone}
-          description="ไม่บังคับ — ใช้ให้แอดมินก๊วนติดต่อได้"
-        />
-      </FormLayout>
+      <VStack gap={4}>
+        <FormLayout direction="vertical">
+          <TextInput label="อีเมล" value={email} onChange={() => {}} isDisabled />
+          <TextInput
+            label="ชื่อที่ใช้แสดง"
+            value={displayName}
+            onChange={setDisplayName}
+            isRequired
+          />
+          <TextInput
+            label="เบอร์โทร"
+            value={phone}
+            onChange={setPhone}
+            description="ไม่บังคับ — ใช้ให้แอดมินก๊วนติดต่อได้"
+          />
+        </FormLayout>
 
-      {error ? (
-        <div className="mt-3">
-          <Banner status="error" title={error} />
-        </div>
-      ) : null}
-      {saved ? (
-        <div className="mt-3">
+        {error ? <Banner status="error" title={error} /> : null}
+        {saved ? (
           <Banner status="success" title="บันทึกแล้ว" isDismissable onDismiss={() => setSaved(false)} />
-        </div>
-      ) : null}
+        ) : null}
 
-      <div className="mt-4">
         <Button type="submit" variant="primary" label="บันทึก" isLoading={pending} />
-      </div>
+      </VStack>
     </form>
   );
 }

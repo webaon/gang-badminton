@@ -195,6 +195,51 @@ export async function leaveGang(gangId: string): Promise<ApiResponse<LeaveGangRe
   );
 }
 
+export type SetMySkillLevelResult = {
+  memberId: string;
+  /** null = ล้างค่า/ไม่ระบุระดับฝีมือ */
+  skillLevelId: string | null;
+};
+
+/**
+ * ตั้งระดับฝีมือของตัวเองในก๊วนนี้ [gap 6.7, เจ้าของงานอนุมัติ Wave A 24 พ.ย. 2026]
+ *
+ * 🔴 ตัดสินทั้งหมดใน `set_my_skill_level()` (lock แถวตัวเอง FOR UPDATE → ต้องเป็นสมาชิก active →
+ *    skill_level ต้องเป็นของก๊วนเดียวกัน → UPDATE เฉพาะ skill_level_id) — TS เป็น shell เท่านั้น
+ *    เหมือน `leaveGang()` ทุกอย่าง (pattern เดียวกับ planner สั่ง) — ไม่มี RLS policy ใหม่ให้
+ *    สมาชิกแก้แถวตัวเอง เพราะจะเปิดช่องแก้ role/is_monthly_member ไปด้วย (escalation)
+ */
+export async function setMySkillLevel(
+  gangId: string,
+  skillLevelId: string | null,
+): Promise<ApiResponse<SetMySkillLevelResult>> {
+  const correlationId = await cid();
+
+  return runAction(correlationId, async () => {
+    const user = await requireUser();
+    assertCan({ role: await roleInGang(gangId, user.id) }, 'gang.member.skill.self');
+
+    const { data, error } = await supabaseAdmin().rpc('set_my_skill_level', {
+      p_gang_id: gangId,
+      p_skill_level_id: skillLevelId,
+      p_actor_id: user.id,
+      p_correlation_id: correlationId,
+    });
+
+    if (error) {
+      const { code, message } = toErrorCode(error);
+      throw new AppError(code, message, { cause: error });
+    }
+
+    const result = data as { id: string; skill_level_id: string | null } | null;
+    if (!result) throw new AppError('INTERNAL_ERROR', 'set_my_skill_level ไม่คืนผลลัพธ์');
+
+    revalidatePath(`/gangs/${gangId}`, 'layout');
+
+    return { memberId: result.id, skillLevelId: result.skill_level_id };
+  });
+}
+
 /**
  * โอนความเป็นเจ้าของก๊วน [WO-B2 · ADR-012] — owner เท่านั้น
  *

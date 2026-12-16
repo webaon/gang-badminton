@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { localDateTime } from './date-time';
+import { fillSessionTimes } from './date-time';
 
 import { createGang, signUp, uniqueSuffix } from './helpers';
 
@@ -24,8 +24,7 @@ async function setupOpenSession(page: Page, maxPlayers: number) {
   await page.goto(`/gangs/${gangId}/sessions`);
   await expect(page.getByLabel('ชื่อนัด')).toBeVisible({ timeout: 15_000 });
   await page.getByLabel('ชื่อนัด').fill(title);
-  await page.getByLabel(/^เริ่ม \(/).fill(localDateTime(30));
-  await page.getByLabel(/^จบ \(/).fill(localDateTime(33));
+  await fillSessionTimes(page, 30, 33);
   await page.getByLabel('รับสูงสุด (คน)').fill(String(maxPlayers));
   await page.getByRole('button', { name: 'สร้างนัด (ยังไม่เปิดรับ)' }).click();
 

@@ -134,6 +134,9 @@ const DESCRIPTORS: Record<string, Descriptor> = {
   'gang.member_added': { title: 'เพิ่มสมาชิกใหม่' },
   'gang.member_left': { title: 'ออกจากก๊วน' },
   'gang.ownership_transferred': { title: 'โอนความเป็นเจ้าของก๊วน' },
+  // [gap 6.7, เจ้าของงานอนุมัติ 24 พ.ย. 2026] ตั้งระดับฝีมือของตัวเอง — ไม่มีเงิน ไม่ใช่ config ของแอดมิน
+  // เหมือน gang.member_left ข้างบน (เหตุผลเดียวกัน) ⇒ adminOnly: false (ไม่ส่ง = default false)
+  'member.skill_level_set': { title: 'ตั้งระดับฝีมือ' },
   'announcement.published': { title: 'เผยแพร่ประกาศ' },
 
   // [planner 31 ต.ค. 2026] line.account_* ทุกตัว (ผูก/เลิกผูก/บล็อก/ปลดบล็อก) = ข้อมูลส่วนตัวของสมาชิกคนนั้น

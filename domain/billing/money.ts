@@ -57,3 +57,19 @@ export function fromSatang(satang: Satang): string {
 export function sumSatang(amounts: readonly Satang[]): Satang {
   return amounts.reduce((total, amount) => total + amount, 0);
 }
+
+/**
+ * ราคาต่อหน่วย × ปริมาณ (ทั้งคู่เป็นทศนิยม 2 ตำแหน่งแบบ string) → string ทศนิยม 2 ตำแหน่ง
+ *
+ * **[WO-6.8 #38b]** ใช้คำนวณ `shuttleCost = shuttlePrice × shuttlesUsedTotal` ต่อนัด
+ * (เดิมมีสูตรเดียวกันแบบ inline อยู่ใน `session-billing.ts` สำหรับคิดเงินตอนปิดรอบ — ที่นี่
+ * ดึงออกมาเป็น helper แยกเพื่อให้ unit test ได้ตรงๆ โดยไม่แตะไฟล์ ADR-001 เดิม)
+ *
+ * คูณกันในหน่วยจำนวนเต็ม (×100 ทั้งคู่) แล้วหาร 100 ครั้งเดียวค่อยปัด ⇒ ไม่มี float เข้ามาเกี่ยว
+ * (CLAUDE.md §2.6) ปัดด้วย `Math.round` เหมือนสูตรเดิมใน session-billing.ts (ครึ่งสตางค์ขึ้นเสมอ)
+ */
+export function multiplyQuantityByPrice(price: string, quantity: string): string {
+  const priceSatang = toSatang(price);
+  const quantityHundredths = toSatang(quantity);
+  return fromSatang(Math.round((priceSatang * quantityHundredths) / 100));
+}

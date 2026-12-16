@@ -41,6 +41,9 @@ const MEMBER: readonly Action[] = [
   'gang.leave.self',
   // [WO-B5a · ADR-010] ดูเครดิตของตัวเอง
   'credit.read.self',
+  // [gap 6.7, planner อนุมัติ] ตั้งระดับฝีมือของตัวเองในก๊วนนี้ — ทุก role (ไม่ delegate เพราะเป็นของทุกคนอยู่แล้ว
+  // เหมือน gang.leave.self ไม่อยู่ใน DELEGABLE_ACTIONS/NEVER_DELEGABLE_ACTIONS เลย)
+  'gang.member.skill.self',
 ];
 
 const ADMIN: readonly Action[] = [
